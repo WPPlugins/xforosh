@@ -14,14 +14,14 @@ class XCRM_Client_API {
      * ایجاد یا به‌روزرسانی مشتری
      */
     public function register($data) {
-        return $this->api->post('clients/', $this->filter_empty($data), true, 'background');
+        return $this->api->post('clients/', $this->filter_empty($data), true);
     }
 
     /**
      * به‌روزرسانی مشتری
      */
     public function update($client_id, $data) {
-        return $this->api->request('PATCH', "clients/{$client_id}/", $this->filter_empty($data), true, 'background');
+        return $this->api->request('PATCH', "clients/{$client_id}/", $this->filter_empty($data), true);
     }
 
     /**
@@ -41,9 +41,7 @@ class XCRM_Client_API {
             'PATCH',
             "companies/{$company_id}/",
             $jwt,
-            $data,
-            [],
-            'auth'
+            $data
         );
     }
 }

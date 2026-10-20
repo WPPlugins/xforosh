@@ -14,28 +14,28 @@ class XCRM_Auth_API {
      * ثبت‌نام - مرحله ۱: ارسال OTP
      */
     public function register_send_otp($data) {
-        return $this->api->post('auth/register/send-otp/', $data, false, 'auth');
+        return $this->api->post('auth/register/send-otp/', $data);
     }
 
     /**
      * ثبت‌نام - مرحله ۲: تایید OTP
      */
     public function register_confirm_otp($data) {
-        return $this->api->post('auth/register/confirm-otp/', $data, false, 'auth');
+        return $this->api->post('auth/register/confirm-otp/', $data);
     }
 
     /**
      * لاگین - مرحله ۱: رمز عبور
      */
     public function login($data) {
-        return $this->api->post('auth/login/', $data, false, 'auth');
+        return $this->api->post('auth/login/', $data);
     }
 
     /**
      * لاگین - مرحله ۲: تایید 2FA
      */
     public function login_confirm_2fa($data) {
-        return $this->api->post('auth/login/confirm-2fa/', $data, false, 'auth');
+        return $this->api->post('auth/login/confirm-2fa/', $data);
     }
 
     /**
@@ -46,9 +46,7 @@ class XCRM_Auth_API {
             'POST',
             'companies/api-keys/',
             $jwt,
-            $data,
-            [],
-            'auth'
+            $data
         );
     }
 
@@ -56,6 +54,6 @@ class XCRM_Auth_API {
      * بررسی اعتبار API Key
      */
     public function verify_api_key() {
-        return $this->api->post('companies/api-keys/verify/', [], true, 'fast');
+        return $this->api->post('companies/api-keys/verify/', [], true);
     }
 }

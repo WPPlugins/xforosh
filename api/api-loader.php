@@ -24,8 +24,6 @@ class XCRM_API_Loader {
         $this->load_module('client');
         $this->load_module('events');
         $this->load_module('pipelines');
-        $this->load_module('company');
-        $this->load_module('analytics');
     }
 
     private function load_module($module_name) {
@@ -73,12 +71,4 @@ function xcrm_events() {
 
 function xcrm_pipelines() {
     return xcrm_api()->get_module('pipelines');
-}
-
-function xcrm_company() {
-    return xcrm_api()->get_module('company');
-}
-
-function xcrm_analytics() {
-    return xcrm_api()->get_module('analytics');
 }
