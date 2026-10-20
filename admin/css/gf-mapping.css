@@ -1,0 +1,67 @@
+.xcrm-gf-mapping {
+    max-width: 720px;
+}
+.xcrm-gf-mapping .xcrm-gf-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid #f0f0f1;
+}
+.xcrm-gf-mapping .xcrm-gf-row:last-of-type {
+    border-bottom: none;
+}
+.xcrm-gf-mapping .xcrm-gf-label {
+    width: 180px;
+    flex-shrink: 0;
+    padding-top: 8px;
+}
+.xcrm-gf-mapping .xcrm-gf-label label {
+    font-weight: 600;
+    color: #1d2327;
+    font-size: 14px;
+}
+.xcrm-gf-mapping .xcrm-gf-label .required {
+    color: #dc3232;
+    margin-right: 2px;
+}
+.xcrm-gf-mapping .xcrm-gf-field {
+    flex: 1;
+    min-width: 0;
+}
+.xcrm-gf-mapping .xcrm-gf-field select {
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 12px;
+    font-size: 14px;
+    border: 1px solid #8c8f94;
+    border-radius: 4px;
+    background: #fff;
+    color: #1d2327;
+    line-height: 1.4;
+    cursor: pointer;
+}
+.xcrm-gf-mapping .xcrm-gf-field select:focus {
+    border-color: var(--wp-admin-theme-color, #7C3AED);
+    box-shadow: 0 0 0 1px var(--wp-admin-theme-color, #7C3AED);
+    outline: none;
+}
+.xcrm-gf-mapping .xcrm-gf-desc {
+    margin: 6px 0 0 0;
+    font-size: 12px;
+    color: #646970;
+    line-height: 1.5;
+}
+.xcrm-gf-mapping .xcrm-gf-divider {
+    margin: 24px 0;
+    border: none;
+    border-top: 1px solid #dcdcde;
+}
+.xcrm-gf-mapping .xcrm-gf-section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #646970;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 0 0 4px 0;
+}
