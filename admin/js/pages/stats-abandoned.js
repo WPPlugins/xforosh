@@ -1,73 +1,77 @@
-jQuery(document).ready(function($) {
-    var nonce = xcrmPage.statsNonce;
-    var startTime = Date.now();
+jQuery(document).ready(function ($) {
+    'use strict';
 
-    $.get(ajaxurl, { action: 'xcrm_get_abandoned_data', nonce: nonce })
-        .done(function(response) {
-            setTimeout(function() {
-                $('#xcrm-skeleton-kpi, #xcrm-skeleton-table').remove();
+    var A = window.XCRMAdmin;
+    var nonce = xcrmPage.statsNonce;
+    var loading = false; // single in-flight request per screen
+    var terms = (window.xcrmAnalytics && xcrmAnalytics.terms) || {};
+
+    function load() {
+        // Integration gate: no WooCommerce → setup state (banner is server-rendered),
+        // never an empty cart table pretending to be "no data".
+        var integrations = (window.xcrmAnalytics && xcrmAnalytics.integrations) || {};
+        if (integrations.woocommerce === false) {
+            $('#xcrm-skeleton-kpi, #xcrm-skeleton-table').remove();
+            $('#xcrm-content, #xcrm-empty-state, #xcrm-error-state').addClass('xcrm-hidden');
+            return;
+        }
+        if (loading) return; // no duplicate initial/retry requests
+        loading = true;
+        var $retry = $('#xcrm-retry-btn');
+        $retry.addClass('is-loading').prop('disabled', true);
+        $.get(ajaxurl, { action: 'xcrm_get_abandoned_data', nonce: nonce })
+            .done(function (response) {
+                A.hideSkeletons(['#xcrm-skeleton-kpi', '#xcrm-skeleton-table']);
                 if (response.success && response.data) {
                     var data = response.data;
                     var hasCarts = data.carts && data.carts.length > 0;
                     if (!hasCarts && (!data.summary || data.summary.total_count === 0)) {
-                        $('#xcrm-empty-state').removeClass('xcrm-hidden');
+                        A.showEmpty();
                         return;
                     }
                     renderKPIs(data.summary);
                     if (hasCarts) renderTable(data.carts);
-                    $('#xcrm-content').removeClass('xcrm-hidden');
+                    A.showContent();
                 } else {
-                    $('#xcrm-error-state').removeClass('xcrm-hidden');
+                    A.showError(response.data && response.data.message);
                 }
-            }, Math.max(0, 800 - (Date.now() - startTime)));
-        })
-        .fail(function() { $('#xcrm-skeleton-kpi, #xcrm-skeleton-table').remove(); $('#xcrm-error-state').removeClass('xcrm-hidden'); });
+            })
+            .fail(function () {
+                A.hideSkeletons(['#xcrm-skeleton-kpi', '#xcrm-skeleton-table']);
+                A.showError();
+            })
+            .always(function () {
+                loading = false;
+                $retry.removeClass('is-loading').prop('disabled', false);
+            });
+    }
 
     function renderKPIs(s) {
         if (!s) return;
-        var kpis = [
-            { label: 'سبد رهاشده', value: fmt(s.total_count), unit: '', context: 'تعداد کل' },
-            { label: 'ارزش کل', value: fmtCurrency(s.total_value), unit: 'تومان', context: 'مبلغ رهاشده' },
-            { label: 'میانگین ارزش', value: fmtCurrency(s.avg_value), unit: 'تومان', context: 'به ازای هر سبد' }
-        ];
-        var html = '';
-        kpis.forEach(function(k) {
-            html += '<div class="xcrm-kpi"><div class="xcrm-kpi-label">' + k.label + '</div><div class="xcrm-kpi-value">' + k.value;
-            if (k.unit) html += '<span class="xcrm-kpi-unit">' + k.unit + '</span>';
-            html += '</div>';
-            if (k.context) html += '<div class="xcrm-kpi-context">' + k.context + '</div>';
-            html += '</div>';
-        });
-        $('#xcrm-kpi-grid').html(html);
+        A.renderKPIs($('#xcrm-kpi-grid'), [
+            { label: terms.abandonment || 'سبد رهاشده', value: A.formatNumber(s.total_count), unit: '', context: 'تعداد کل' },
+            { label: 'ارزش کل', value: A.formatCurrency(s.total_value), unit: 'تومان', context: 'مبلغ رهاشده' },
+            { label: 'میانگین ارزش', value: A.formatCurrency(s.avg_value), unit: 'تومان', context: 'به ازای هر سبد' }
+        ]);
     }
 
     function renderTable(carts) {
         var html = '';
-        carts.forEach(function(c) {
+        carts.forEach(function (c) {
             html += '<tr>';
-            html += '<td><div class="xcrm-table-cell-primary">' + c.user_name + '</div><div class="xcrm-table-cell-muted">' + c.user_email + '</div></td>';
-            html += '<td><span class="xcrm-badge xcrm-badge--info">' + c.items_count + ' قلم</span><div class="xcrm-table-cell-muted" style="margin-top:4px;max-width:200px">' + c.items_summary + '</div></td>';
-            html += '<td class="xcrm-table-cell-number xcrm-table-cell-highlight">' + fmtCurrency(c.total_value) + '</td>';
-            html += '<td><div style="font-size:var(--xcrm-text-sm)">' + c.abandoned_at + '</div><div class="xcrm-badge xcrm-badge--danger" style="margin-top:4px">' + c.hours_ago + ' ساعت پیش</div></td>';
+            html += '<td><div class="xcrm-table-cell-primary">' + A.esc(c.user_name) + '</div>' +
+                '<div class="xcrm-table-cell-muted xcrm-ltr">' + A.esc(c.user_email) + '</div></td>';
+            html += '<td>' + A.badge('info', A.formatNumber(c.items_count) + ' قلم') +
+                '<div class="xcrm-table-cell-muted" style="margin-top:4px;max-width:200px">' + A.esc(c.items_summary) + '</div></td>';
+            html += '<td class="xcrm-table-cell-number xcrm-table-cell-highlight">' + A.formatCurrency(c.total_value) + '</td>';
+            html += '<td><div style="font-size:12.5px">' + A.esc(c.abandoned_at) + '</div>' +
+                '<div style="margin-top:4px">' + A.badge('danger', A.formatNumber(c.hours_ago) + ' ساعت پیش') + '</div></td>';
             html += '</tr>';
         });
         $('#xcrm-abandoned-tbody').html(html);
     }
 
-    function fmtCurrency(n) {
-        if (n >= 1000000000) return (n / 1000000000).toFixed(1).replace(/\.0$/, '') + 'B';
-        if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-        if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-        return n.toString();
-    }
-    function fmt(n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-
-    // Demo toggle
-    $('#xcrm-fake-data-toggle').on('change', function() {
-        $.post(ajaxurl, { action: 'xcrm_toggle_demo_mode', nonce: nonce }, function(response) {
-            if (response.success) {
-                location.reload();
-            }
-        });
-    });
+    A.bindDemoToggle(nonce);
+    A.bindRetry('#xcrm-retry-btn', load);
+    load();
 });

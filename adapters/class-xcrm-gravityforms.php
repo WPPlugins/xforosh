@@ -5,6 +5,18 @@ if (!defined('WPINC')) {
 
 class XCRM_GravityForms {
 
+    /**
+     * Hook suffixes of the Gravity Forms form-settings screen the mapping
+     * subview lives on (GF registers the forms screen as `gf_edit_forms`,
+     * top-level or nested under its plugin menu depending on version).
+     * Explicit allowlist — never `strpos($hook, 'xcrm')`, which does not
+     * match any Gravity Forms screen.
+     */
+    private const MAPPING_HOOKS = [
+        'toplevel_page_gf_edit_forms',
+        'gravityforms_page_gf_edit_forms',
+    ];
+
     public function __construct() {
         add_filter('gform_form_settings_menu', [$this, 'add_settings_tabs']);
         add_action('gform_form_settings_page_xcrm-mapping', [$this, 'render_mapping_page']);
@@ -13,23 +25,47 @@ class XCRM_GravityForms {
     }
 
     public function enqueue_assets($hook = '') {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only subview slug for asset loading, not form processing.
+        // EXACT screen match: only the Gravity Forms forms page may carry our
+        // assets — nothing loads on unrelated admin screens.
+        if (!in_array($hook, self::MAPPING_HOOKS, true)) {
+            return;
+        }
+
+        // That screen hosts several subviews — only the XCRM mapping one
+        // needs our assets (read-only subview slug, not form processing).
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if (!isset($_GET['subview']) || sanitize_key(wp_unslash($_GET['subview'])) !== 'xcrm-mapping') {
             return;
         }
 
+        // Shared compiled design system (admin/build/admin.min.css) — the
+        // mapping screen's `.xcrm-gf-mapping` styles live in it; there is no
+        // separate gf-mapping.css. filemtime keeps caches honest.
+        $xcrm_css_path = XCRM_PLUGIN_DIR . 'admin/build/admin.min.css';
         wp_enqueue_style(
-            'xcrm-gf-mapping',
-            XCRM_PLUGIN_URL . 'admin/css/gf-mapping.css',
+            'xcrm-admin',
+            XCRM_PLUGIN_URL . 'admin/build/admin.min.css',
             [],
-            XCRM_VERSION
+            file_exists($xcrm_css_path) ? filemtime($xcrm_css_path) : XCRM_VERSION
         );
 
+        // Shared runtime first (toasts, .is-loading button state) — gf-mapping.js
+        // calls XCRMAdmin.toast() when it is available. No charts dependency:
+        // gf-mapping.js never touches XCRMAdmin.charts.
+        wp_enqueue_script(
+            'xcrm-admin',
+            XCRM_PLUGIN_URL . 'admin/js/admin.js',
+            ['jquery'],
+            file_exists(XCRM_PLUGIN_DIR . 'admin/js/admin.js') ? filemtime(XCRM_PLUGIN_DIR . 'admin/js/admin.js') : XCRM_VERSION,
+            true
+        );
+
+        $xcrm_gf_js_path = XCRM_PLUGIN_DIR . 'admin/js/gf-mapping.js';
         wp_enqueue_script(
             'xcrm-gf-mapping',
             XCRM_PLUGIN_URL . 'admin/js/gf-mapping.js',
-            ['jquery'],
-            XCRM_VERSION,
+            ['jquery', 'xcrm-admin'],
+            file_exists($xcrm_gf_js_path) ? filemtime($xcrm_gf_js_path) : XCRM_VERSION,
             true
         );
 
@@ -126,6 +162,7 @@ class XCRM_GravityForms {
         $phone = '';
         $email = '';
         $client_pid = '';
+        $client_register = null;
 
         if (!empty($mapping) && !empty($mapping['name']) && !empty($mapping['phone'])) {
             $full_name = $this->get_field_value($entry, $mapping['name']);
@@ -155,29 +192,9 @@ class XCRM_GravityForms {
                     $payload['group_id'] = $mapping['group_id'];
                 }
 
-                try {
-                    $response = xcrm_client()->register($payload);
-
-                    if (isset($response['success']) && $response['success'] && isset($response['data']['id'])) {
-                        if (isset($response['data']['PID'])) {
-                            $client_pid = $response['data']['PID'];
-                        } elseif (isset($response['data']['public_client_id'])) {
-                            $client_pid = $response['data']['public_client_id'];
-                        }
-
-                        $user_id = get_current_user_id();
-                        if ($user_id) {
-                            if (!get_user_meta($user_id, 'xcrm_client_id', true)) {
-                                update_user_meta($user_id, 'xcrm_client_id', $response['data']['id']);
-                            }
-                            if ($client_pid && !get_user_meta($user_id, 'xcrm_client_pid', true)) {
-                                update_user_meta($user_id, 'xcrm_client_pid', $client_pid);
-                            }
-                        }
-                    }
-                } catch (\Throwable $e) {
-                    error_log('[XCRM] Gravity Forms client register failed: ' . $e->getMessage());
-                }
+                // Remote registration happens in the queue worker — form
+                // submission must never wait on the XCRM backend.
+                $client_register = $payload;
             }
         }
 
@@ -198,7 +215,7 @@ class XCRM_GravityForms {
             return;
         }
 
-        $this->send_form_submit_event($entry, $form, $client_pid, $luid);
+        $this->send_form_submit_event($entry, $form, $client_pid, $luid, $client_register);
     }
 
     /**
@@ -257,15 +274,10 @@ class XCRM_GravityForms {
     }
 
     /**
-     * ارسال رویداد form_submit
+     * صف کردن رویداد form_submit برای ارسال پس‌زمینه (بدون HTTP همزمان)
      */
-    private function send_form_submit_event($entry, $form, $client_pid = '', $luid = '') {
+    private function send_form_submit_event($entry, $form, $client_pid = '', $luid = '', $client_register = null) {
         try {
-            $events = xcrm_events();
-            if (!$events) {
-                return;
-            }
-
             if (empty($luid)) {
                 return;
             }
@@ -322,9 +334,17 @@ class XCRM_GravityForms {
                 ],
             ];
 
-            $events->track('form_submit', $event);
+            // One durable outbox row: the worker registers the client (with
+            // pipeline mapping) BEFORE batching the event, and no HTTP
+            // happens on the form-submission request.
+            $ctx = [
+                'client_register' => $client_register,
+                'user_id'         => $user ? (int) $user->ID : 0,
+            ];
+
+            XCRM_Event_Factory::enqueue('form_submit', $event, $ctx);
         } catch (\Throwable $e) {
-            // silent fail
+            // silent fail — never break form submission
         }
     }
 

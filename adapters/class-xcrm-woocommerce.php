@@ -117,20 +117,6 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         }
     }
 
-    private function mark_order_event_sent($order, $key) {
-        try {
-            if (!$order || !is_object($order) || !method_exists($order, 'update_meta_data')) {
-                return;
-            }
-            $order->update_meta_data($key, 1);
-            if (method_exists($order, 'save')) {
-                $order->save();
-            }
-        } catch (\Throwable $e) {
-            // Silent fail
-        }
-    }
-
     public function add_to_cart($cart_item_key, $product_id, $quantity, $variation_id, $variation, $cart_item_data) {
         $product = wc_get_product($variation_id ?: $product_id);
 
@@ -257,7 +243,14 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
             return;
         }
 
-        $sent = $this->send_event('checkout_processed', [
+        // Dedup guard #1: this flag is written by the queue worker AFTER the
+        // backend accepts the event (never at enqueue time). Classic and
+        // Store API hooks both land here for the same order.
+        if ($order->get_meta('_xcrm_checkout_processed')) {
+            return;
+        }
+
+        $this->send_event('checkout_processed', [
             'price'           => (float) $order->get_total(),
             'currency'        => $order->get_currency(),
             'cart_total'      => (float) $order->get_total(),
@@ -265,11 +258,9 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
             'coupon_code'     => $this->get_order_coupons($order),
             'payment_method'  => $order->get_payment_method(),
             'shipping_method' => $order->get_shipping_method(),
-        ], $order);
-
-        if ($sent) {
-            $this->mark_order_event_sent($order, '_xcrm_checkout_processed');
-        }
+        ], $order, [
+            'meta_key'   => '_xcrm_checkout_processed',
+        ]);
     }
 
     public function purchase($order_id, $order) {
@@ -291,7 +282,12 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
             }
         }
 
-        $sent = $this->send_event('purchase', array_merge([
+        // Dedup guard #1: written by the queue worker after backend acceptance.
+        if ($order->get_meta('_xcrm_purchase')) {
+            return;
+        }
+
+        $this->send_event('purchase', array_merge([
             'order_id'        => (string) $order_id,
             'product_id'      => $first_item ? $first_item['product_id'] : '',
             'product_name'    => $first_item ? $first_item['product_name'] : '',
@@ -303,11 +299,9 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
             'category'        => $first_item ? $first_item['category'] : '',
             'revenue'         => (float) $order->get_total(),
             'items'           => $items,
-        ]), $order);
-
-        if ($sent) {
-            $this->mark_order_event_sent($order, '_xcrm_purchase');
-        }
+        ]), $order, [
+            'meta_key'   => '_xcrm_purchase',
+        ]);
     }
 
     public function order_status_changed($order_id, $old_status, $new_status, $order) {
@@ -437,9 +431,16 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
             return;
         }
 
-        // Same path as order events: order billing → ensure PID
+        // LOCAL-ONLY pid lookup — never perform remote HTTP on a
+        // customer-facing page (order-received). If the pid is not cached
+        // yet, the queued purchase/order job resolves and stores it in the
+        // background; this page simply ships without client_pid.
+        $client_pid = (string) $order->get_meta('_xcrm_client_pid');
+        if ($client_pid === '' && $order->get_customer_id()) {
+            $client_pid = (string) get_user_meta($order->get_customer_id(), 'xcrm_client_pid', true);
+        }
+
         $customer = $this->customer_from_order($order);
-        $client_pid = $this->ensure_client_pid($customer);
         $customer['client_pid'] = $client_pid;
 
         $data = [

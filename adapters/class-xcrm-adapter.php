@@ -307,7 +307,20 @@ abstract class XCRM_Adapter {
         }
     }
 
-    protected function send_event($event_name, $event_properties = [], $order = null) {
+    /**
+     * Enqueue an event for durable background delivery.
+     *
+     * IMPORTANT (performance): this runs on hot WooCommerce/customer hooks and
+     * must NEVER perform remote HTTP. It builds the envelope locally and
+     * pushes a bounded queue job; XCRM_Queue's WP-Cron worker delivers it.
+     *
+     * @param string      $event_name
+     * @param array       $event_properties
+     * @param object|null $order
+     * @param array       $options {meta_key: string}
+     * @return bool true when the job is queued (or already queued as a duplicate)
+     */
+    protected function send_event($event_name, $event_properties = [], $order = null, $options = []) {
         if (!get_option(XCRM_CONSENT_OPTION, false)) {
             return false;
         }
@@ -324,27 +337,21 @@ abstract class XCRM_Adapter {
 
             // LUID is required — always present from SDK cookie
             if (empty($luid)) {
+                XCRM_Perf::increment('events_dropped_no_luid');
                 return false;
             }
 
-            // Resolve client_pid: order meta > build_event_customer > null
+            // Resolve client_pid from LOCAL sources only (order meta / user meta).
+            // Remote registration happens in the queue worker when needed.
             $client_pid = '';
+            $customer = null;
             if ($order && is_object($order) && method_exists($order, 'get_meta')) {
-                // Use PID already stored on this order (prevents duplicate client creation)
                 $client_pid = (string) $order->get_meta('_xcrm_client_pid');
             }
 
             if (empty($client_pid)) {
                 $customer = $this->build_event_customer($order);
-                $client_pid = $this->ensure_client_pid($customer);
-
-                // Store PID on order meta for subsequent events
-                if (!empty($client_pid) && $order && is_object($order) && method_exists($order, 'update_meta_data')) {
-                    $order->update_meta_data('_xcrm_client_pid', $client_pid);
-                    if (method_exists($order, 'save')) {
-                        $order->save();
-                    }
-                }
+                $client_pid = $this->local_client_pid($customer);
             }
 
             $event = [
@@ -396,18 +403,57 @@ abstract class XCRM_Adapter {
                 ],
             ];
 
-            $events = xcrm_events();
-            if (!$events) {
-                return false;
-            }
-            $result = $events->track($event_name, $event);
-            return is_array($result) && !empty($result['success']);
+            $payload_ctx = [
+                'customer'       => $customer,
+                'client_register'=> null,
+                'order_id'       => ($order && is_object($order) && method_exists($order, 'get_id')) ? (int) $order->get_id() : null,
+                'meta_key'       => !empty($options['meta_key']) ? (string) $options['meta_key'] : null,
+                'user_id'        => 0,
+            ];
+
+            // Durable outbox capture: DB insert only — NO HTTP from this
+            // hook. The batch worker resolves identity and delivers later.
+            $result = XCRM_Event_Factory::enqueue($event_name, $event, $payload_ctx);
+
+            // 'dropped'/'rejected' are the only failures (shed/rejected);
+            // anything else means the row is durably queued.
+            return $result !== 'dropped' && $result !== 'rejected';
         } catch (\Throwable $e) {
             if (defined('XCRM_DEBUG') && XCRM_DEBUG) {
-                error_log('[XCRM] send_event error (' . $event_name . '): ' . $e->getMessage());
+                error_log('[XCRM] send_event enqueue error (' . $event_name . '): ' . $e->getMessage());
             }
             return false;
         }
+    }
+
+    /**
+     * Worker-side resolution: local pid lookup, remote register only when
+     * genuinely missing (safe — runs in background, not on a page request).
+     */
+    public function resolve_client_pid($customer) {
+        if (!get_option(XCRM_CONSENT_OPTION, false)) {
+            return '';
+        }
+        try {
+            return $this->ensure_client_pid($customer);
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /** Local-only pid lookup (order meta already checked by caller). */
+    private function local_client_pid($customer) {
+        $data = $this->normalize_customer($customer);
+        if (!empty($data['client_pid'])) {
+            return (string) $data['client_pid'];
+        }
+        if (!empty($data['user_id'])) {
+            $pid = get_user_meta($data['user_id'], 'xcrm_client_pid', true);
+            if (!empty($pid)) {
+                return (string) $pid;
+            }
+        }
+        return '';
     }
 
     private function get_client_ip() {
