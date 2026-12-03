@@ -1,100 +1,162 @@
-jQuery(document).ready(function($) {
+jQuery(document).ready(function ($) {
+    'use strict';
+
+    var A = window.XCRMAdmin;
     var searchTimeout;
     var nonce = xcrmPage.statsNonce;
     var $input = $('#xcrm-contact-search');
     var $results = $('#xcrm-search-results');
+    var $wrapper = $input.closest('.xcrm-search-input-wrapper');
+    var lastQuery = '';
+    var lastContact = null; // {id, name} for retry
+    var searchInFlight = false;
+    var journeyInFlight = false;
 
-    $input.on('input', function() {
+    function setLoading(on) {
+        $input.toggleClass('is-loading', on);
+        $wrapper.toggleClass('is-loading', on);
+        $input.attr('aria-expanded', on ? 'true' : 'false');
+    }
+
+    $input.on('input', function () {
         var query = $(this).val().trim();
         clearTimeout(searchTimeout);
         if (query.length < 2) {
             $results.addClass('xcrm-hidden').empty();
-            $input.removeClass('is-loading');
+            setLoading(false);
             return;
         }
-        $input.addClass('is-loading');
-        searchTimeout = setTimeout(function() {
+        setLoading(true);
+        searchTimeout = setTimeout(function () {
             doSearch(query);
-        }, 500);
+        }, 400);
     });
 
-    $input.on('keydown', function(e) {
+    $input.on('keydown', function (e) {
         if (e.key === 'Enter') {
             e.preventDefault();
             clearTimeout(searchTimeout);
             var query = $(this).val().trim();
             if (query.length >= 2) {
-                $input.addClass('is-loading');
+                setLoading(true);
                 doSearch(query);
             }
         }
     });
 
     function doSearch(query) {
+        if (searchInFlight) return; // no duplicate concurrent searches
+        searchInFlight = true;
+        lastQuery = query;
         $.get(ajaxurl, { action: 'xcrm_search_contacts', nonce: nonce, q: query })
-            .done(function(response) {
+            .done(function (response) {
                 if (response.success && response.data.contacts && response.data.contacts.length > 0) {
-                    var html = '';
-                    response.data.contacts.forEach(function(c) {
-                        html += '<div class="xcrm-dropdown-item" data-id="' + c.id + '">';
-                        html += '<div class="xcrm-dropdown-item-name">' + c.name + '</div>';
-                        html += '<div class="xcrm-dropdown-item-meta">' + c.phone + '</div></div>';
-                    });
-                    $results.html(html).removeClass('xcrm-hidden');
+                    renderResults(response.data.contacts);
                 } else {
-                    $results.html('<div class="xcrm-search-input-no-results">نتیجه‌ای یافت نشد</div>').removeClass('xcrm-hidden');
+                    showDropdownMessage('نتیجه‌ای یافت نشد');
                 }
             })
-            .fail(function() {
-                $results.html('<div class="xcrm-search-input-no-results">خطا در جستجو</div>').removeClass('xcrm-hidden');
+            .fail(function () {
+                showDropdownMessage('خطا در جستجو');
             })
-            .always(function() {
-                $input.removeClass('is-loading');
+            .always(function () {
+                searchInFlight = false;
+                setLoading(false);
             });
     }
 
-    $(document).on('click', '.xcrm-dropdown-item[data-id]', function() {
+    function renderResults(contacts) {
+        // Build with textContent — contact data is server-provided.
+        $results.empty();
+        contacts.forEach(function (c) {
+            var $item = $('<div class="xcrm-dropdown-item" role="option" tabindex="0"></div>');
+            $item.attr('data-id', c.id);
+            $('<div class="xcrm-dropdown-item-name"></div>').text(c.name || '').appendTo($item);
+            $('<div class="xcrm-dropdown-item-meta"></div>').text(c.phone || '').appendTo($item);
+            $results.append($item);
+        });
+        $results.removeClass('xcrm-hidden');
+        $input.attr('aria-expanded', 'true');
+    }
+
+    function showDropdownMessage(text) {
+        var $msg = $('<div class="xcrm-search-input-no-results"></div>').text(text);
+        $results.empty().append($msg).removeClass('xcrm-hidden');
+    }
+
+    $(document).on('click', '.xcrm-dropdown-item[data-id]', function () {
         var contactId = $(this).data('id');
         var contactName = $(this).find('.xcrm-dropdown-item-name').text();
+        lastContact = { id: contactId, name: contactName };
         $results.addClass('xcrm-hidden').empty();
         $input.val(contactName);
         loadJourney(contactId, contactName);
     });
 
-    $(document).on('click', function(e) {
+    $(document).on('click', function (e) {
         if (!$(e.target).closest('.xcrm-search-input-wrapper').length) {
             $results.addClass('xcrm-hidden');
         }
     });
 
     function loadJourney(contactId, contactName) {
+        if (journeyInFlight) return;
+        journeyInFlight = true;
         $('#xcrm-journey-empty').addClass('xcrm-hidden');
+        $('#xcrm-journey-error').addClass('xcrm-hidden');
         $('#xcrm-journey-container').removeClass('xcrm-hidden');
         $('#xcrm-journey-title').text('سفر ' + contactName);
 
         var $timeline = $('#xcrm-journey-timeline');
-        $timeline.html('<div style="padding:var(--xcrm-space-6);text-align:center;color:var(--xcrm-text-muted);font-size:var(--xcrm-text-sm)">در حال بارگذاری...</div>');
+        $timeline.empty().append(
+            $('<div class="xcrm-muted" style="padding:24px;text-align:center;font-size:13px"></div>').text('در حال بارگذاری...')
+        );
 
-        $.get(ajaxurl, { action: 'xcrm_get_journey', nonce: nonce, contact_id: contactId }, function(response) {
-            if (response.success && response.data.events && response.data.events.length > 0) {
-                var html = '';
-                response.data.events.forEach(function(event, idx) {
-                    var isLast = idx === response.data.events.length - 1;
-                    html += '<div class="xcrm-timeline-event">';
-                    if (!isLast) html += '<div class="xcrm-timeline-line"></div>';
-                    html += '<div class="xcrm-timeline-dot xcrm-timeline-dot--' + event.type + '">' + getIcon(event.type) + '</div>';
-                    html += '<div class="xcrm-timeline-content">';
-                    html += '<div class="xcrm-timeline-time">' + event.date + '</div>';
-                    html += '<div class="xcrm-timeline-description">' + event.description + '</div>';
-                    html += '</div></div>';
-                });
-                $timeline.html(html);
-            } else {
-                $timeline.html('<div class="xcrm-empty-state"><div class="xcrm-empty-state-title" style="font-size:var(--xcrm-text-md)">سفری ثبت نشده</div></div>');
-            }
-        }).fail(function() {
-            $timeline.html('<div class="xcrm-empty-state"><div class="xcrm-empty-state-title" style="font-size:var(--xcrm-text-md)">خطا در دریافت اطلاعات</div></div>');
+        $.get(ajaxurl, { action: 'xcrm_get_journey', nonce: nonce, contact_id: contactId })
+            .done(function (response) {
+                if (response.success && response.data.events && response.data.events.length > 0) {
+                    renderTimeline(response.data.events);
+                } else {
+                    renderInlineEmpty('سفری ثبت نشده');
+                }
+            })
+            .fail(function () {
+                $('#xcrm-journey-container').addClass('xcrm-hidden');
+                $('#xcrm-journey-error').removeClass('xcrm-hidden');
+            })
+            .always(function () {
+                journeyInFlight = false;
+            });
+    }
+
+    function renderTimeline(events) {
+        var $timeline = $('#xcrm-journey-timeline');
+        $timeline.empty();
+        events.forEach(function (event, idx) {
+            var isLast = idx === events.length - 1;
+            var $ev = $('<div class="xcrm-timeline-event"></div>');
+            if (!isLast) $ev.append('<div class="xcrm-timeline-line"></div>');
+            var $dot = $('<div class="xcrm-timeline-dot"></div>');
+            $dot.addClass('xcrm-timeline-dot--' + sanitizeType(event.type));
+            $dot.html(getIcon(event.type));
+            $ev.append($dot);
+            var $content = $('<div class="xcrm-timeline-content"></div>');
+            $('<div class="xcrm-timeline-time"></div>').text(event.date || '').appendTo($content);
+            $('<div class="xcrm-timeline-description"></div>').text(event.description || '').appendTo($content);
+            $ev.append($content);
+            $timeline.append($ev);
         });
+    }
+
+    function sanitizeType(type) {
+        var allowed = ['visit', 'view', 'cart', 'purchase', 'exit', 'return', 'entry'];
+        return allowed.indexOf(type) >= 0 ? type : 'visit';
+    }
+
+    function renderInlineEmpty(text) {
+        var $box = $('<div class="xcrm-empty-state"></div>');
+        $('<div class="xcrm-empty-state-title" style="font-size:15px"></div>').text(text).appendTo($box);
+        $('#xcrm-journey-timeline').empty().append($box);
     }
 
     function getIcon(type) {
@@ -107,12 +169,15 @@ jQuery(document).ready(function($) {
         return icons[type] || '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/></svg>';
     }
 
-    // Demo toggle
-    $('#xcrm-fake-data-toggle').on('change', function() {
-        $.post(ajaxurl, { action: 'xcrm_toggle_demo_mode', nonce: nonce }, function(response) {
-            if (response.success) {
-                location.reload();
-            }
-        });
+    // Retry re-runs the last journey request — no page reload.
+    $('#xcrm-journey-retry').on('click', function () {
+        if (lastContact) {
+            loadJourney(lastContact.id, lastContact.name);
+        } else if (lastQuery.length >= 2) {
+            setLoading(true);
+            doSearch(lastQuery);
+        }
     });
+
+    A.bindDemoToggle(nonce);
 });
