@@ -1,0 +1,12 @@
+.git
+.mimocode
+.gitignore
+AGENTS.md
+tests
+.tests
+docs
+package.json
+package-lock.json
+postcss.config.cjs
+tailwind.admin.config.cjs
+node_modules

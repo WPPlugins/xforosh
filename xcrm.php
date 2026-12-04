@@ -3,7 +3,7 @@
  * Plugin Name: XForosh
  * Plugin URI: https://xcrmforosh.com
  * Description: رفتار مشتریان سایت خود را بشناسید و فروش خود را افزایش دهید. این افزونه به حساب XForosh شما متصل می‌شود.
- * Version: 1.4.1
+ * Version: 1.4.2
  * Requires at least: 5.9
  * Author: XForosh
  * License: GPL v2 or later
@@ -18,7 +18,7 @@ if (!defined('WPINC')) {
 }
 
 // ثابت‌های پلاگین
-define('XCRM_VERSION', '1.4.1');
+define('XCRM_VERSION', '1.4.2');
 define('XCRM_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('XCRM_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('XCRM_PLUGIN_BASENAME', plugin_basename(__FILE__));
