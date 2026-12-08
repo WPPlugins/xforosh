@@ -13,13 +13,13 @@ if (!defined('WPINC')) {
  * manage_options). LIGHT-ONLY, RTL, zero new CSS (existing token system).
  */
 
-$fcounts        = XCRM_Event_Outbox::failed_counts();
-$config_error   = get_option(XCRM_Event_Queue_Worker::CONFIG_ERROR_OPTION, null);
+$fcounts        = XCRM_Queue::failed_counts();
+$config_error   = get_option(XCRM_Queue::CONFIG_ERROR_OPTION, null);
 $has_cfg_error  = is_array($config_error) && !empty($config_error['code']);
 
 xcrm_partial('app-shell', [
     'page_title'       => 'رویدادهای ناموفق',
-    'page_description' => 'رویدادهایی که تحویل‌شان ناموفق بود — بازیابی شبانه ساعت ۰۳:۰۰ یا تلاش دستی',
+    'page_description' => 'رویدادهایی که تحویل‌شان ناموفق بود — تلاش دستی یا بازیابی از طریق صف',
     'active'           => 'xcrm-failed-events',
     'breadcrumbs'      => [
         ['label' => 'XForosh', 'url' => admin_url('admin.php?page=xcrm')],
@@ -48,7 +48,7 @@ xcrm_partial('app-shell', [
             <div class="xcrm-kpi">
                 <div class="xcrm-kpi-label">کل رویدادهای ناموفق</div>
                 <div class="xcrm-kpi-value"><?php echo (int) $fcounts['failed']; ?></div>
-                <div class="xcrm-kpi-context">در صف بازیابی شبانه</div>
+                <div class="xcrm-kpi-context">قابل بازگردانی با تلاش دستی</div>
             </div>
             <div class="xcrm-kpi">
                 <div class="xcrm-kpi-label">قابل بازیابی</div>

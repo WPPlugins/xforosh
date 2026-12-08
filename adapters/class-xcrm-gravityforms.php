@@ -78,9 +78,20 @@ class XCRM_GravityForms {
      * Safe wrapper — never break form submission on XCRM errors
      */
     public function handle_submission_safe($entry, $form) {
+        XCRM_Log::event('gf', 'handle_submission_safe FIRED', [
+            'form_id'  => (int) ($entry['form_id'] ?? 0),
+            'entry_id' => (int) ($entry['id'] ?? 0),
+        ]);
         try {
             $this->handle_submission($entry, $form);
+            XCRM_Log::event('gf', 'handle_submission_safe OK', [
+                'form_id' => (int) ($entry['form_id'] ?? 0),
+            ]);
         } catch (\Throwable $e) {
+            XCRM_Log::event('gf', 'handle_submission_safe EXCEPTION', [
+                'form_id' => (int) ($entry['form_id'] ?? 0),
+                'error'   => $e->getMessage(),
+            ]);
             if (defined('XCRM_DEBUG') && XCRM_DEBUG) {
                 error_log('[XCRM] Gravity Forms submission error: ' . $e->getMessage());
             }
@@ -151,12 +162,21 @@ class XCRM_GravityForms {
      * پردازش ارسال فرم
      */
     public function handle_submission($entry, $form) {
+        $form_id = absint($entry['form_id']);
+
         if (!get_option(XCRM_CONSENT_OPTION, false)) {
+            XCRM_Log::event('gf', 'handle_submission DROP no_consent', ['form_id' => $form_id]);
             return;
         }
 
-        $form_id = absint($entry['form_id']);
         $mapping = get_option("xcrm_gf_mapping_{$form_id}", []);
+
+        if (empty($mapping) || empty($mapping['name']) || empty($mapping['phone'])) {
+            XCRM_Log::event('gf', 'handle_submission SKIP unmapped_form', [
+                'form_id'      => $form_id,
+                'mapping_keys' => array_keys((array) $mapping),
+            ]);
+        }
 
         $full_name = '';
         $phone = '';
@@ -212,6 +232,12 @@ class XCRM_GravityForms {
 
         // LUID is required — always present from SDK cookie
         if (empty($luid)) {
+            XCRM_Log::event('gf', 'handle_submission DROP no_luid', [
+                'form_id'      => $form_id,
+                'cookie'       => $namespace . '_luid',
+                'has_cookie'   => isset($_COOKIE[$namespace . '_luid']),
+                'client_pid'   => $client_pid !== '' ? 'set' : 'empty',
+            ]);
             return;
         }
 
@@ -279,6 +305,7 @@ class XCRM_GravityForms {
     private function send_form_submit_event($entry, $form, $client_pid = '', $luid = '', $client_register = null) {
         try {
             if (empty($luid)) {
+                XCRM_Log::event('gf', 'send_form_submit_event DROP empty_luid');
                 return;
             }
 
@@ -343,6 +370,11 @@ class XCRM_GravityForms {
             ];
 
             XCRM_Event_Factory::enqueue('form_submit', $event, $ctx);
+            XCRM_Log::event('gf', 'form_submit enqueued', [
+                'form_id'    => (int) ($entry['form_id'] ?? 0),
+                'entry_id'   => (int) ($entry['id'] ?? 0),
+                'client_pid' => $client_pid !== '' ? 'set' : 'empty',
+            ]);
         } catch (\Throwable $e) {
             // silent fail — never break form submission
         }

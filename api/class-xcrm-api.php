@@ -44,13 +44,13 @@ class XCRM_API {
     const GET_RETRY_DELAY_MS = 300;
 
     /**
-     * Timeout for a profile: the outbox batch profile ('events') follows
-     * the worker's attempt timeouts (first attempt / request_timeout
+     * Timeout for a profile: the event-batch profile ('events') follows
+     * the queue worker's attempt timeouts (first attempt / request_timeout
      * fallback); other profiles keep the fixed documented table.
      */
     private function timeout_for($profile) {
-        if ($profile === 'events' && class_exists('XCRM_Event_Queue_Worker')) {
-            $settings = XCRM_Event_Queue_Worker::settings();
+        if ($profile === 'events' && class_exists('XCRM_Queue')) {
+            $settings = XCRM_Queue::event_settings();
             if (!empty($settings['attempt_timeouts'][0])) {
                 return (int) $settings['attempt_timeouts'][0];
             }
@@ -70,8 +70,6 @@ class XCRM_API {
 
     private function __construct() {
         $this->base_url = rtrim(defined('XCRM_API_URL') ? XCRM_API_URL : 'https://xcrmforosh.com', '/') . '/api2/v1';
-        // $this->base_url = rtrim(defined('XCRM_API_URL') ? XCRM_API_URL : 'http://127.0.0.1:8000', '/') . '/api2/v1';
-        
         $this->load_credentials();
     }
 

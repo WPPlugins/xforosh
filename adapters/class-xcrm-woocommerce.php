@@ -18,8 +18,12 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
 
     public function register_hooks() {
         if (!class_exists('WooCommerce')) {
+            XCRM_Log::event('woo', 'register_hooks SKIP — WooCommerce missing');
             return;
         }
+        XCRM_Log::event('woo', 'register_hooks — WooCommerce present', [
+            'version' => defined('WC_VERSION') ? WC_VERSION : 'unknown',
+        ]);
 
         $this->safe_hook('woocommerce_add_to_cart', 'add_to_cart', 10, 6);
         $this->safe_hook('woocommerce_cart_item_removed', 'remove_from_cart', 10, 2);
@@ -28,12 +32,14 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         $this->safe_hook('woocommerce_before_checkout_form', 'begin_checkout');
         // Block-based checkout (WooCommerce Blocks / Store API)
         $this->safe_hook('woocommerce_store_api_checkout_order_processed', 'checkout_processed', 10, 1);
-        $this->safe_hook('woocommerce_blocks_loaded', 'debug_blocks_loaded');
 
         $this->safe_hook('woocommerce_new_order', 'purchase', 10, 2);
         $this->safe_hook('woocommerce_order_status_changed', 'order_status_changed', 10, 4);
         $this->safe_hook('woocommerce_payment_complete', 'order_paid');
-        $this->safe_hook('woocommerce_order_status_cancelled', 'order_cancelled');
+        // order_cancelled is derived from order_status_changed (new_status ===
+        // 'cancelled') — a dedicated woocommerce_order_status_cancelled hook is
+        // NOT registered: WC fires the generic hook reliably and the specific
+        // one is easy to miss/break (see handler docs).
         $this->safe_hook('woocommerce_order_refunded', 'order_refunded');
 
         $this->safe_hook('woocommerce_applied_coupon', 'coupon_applied');
@@ -43,13 +49,6 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         $this->safe_hook('wp_head', 'add_identify_meta');
         // Use 'wp' hook (later than wp_head) for block checkout detection
         $this->safe_hook('wp', 'detect_block_checkout');
-    }
-
-    /**
-     * Debug: WooCommerce Blocks loaded
-     */
-    public function debug_blocks_loaded() {
-        // Placeholder for future use
     }
 
     /**
@@ -64,11 +63,13 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
 
         // Only for block-based checkout
         if (!function_exists('wc_get_page_id')) {
+            XCRM_Log::event('woo', 'detect_block_checkout SKIP — wc_get_page_id missing');
             return;
         }
 
         $checkout_page_id = wc_get_page_id('checkout');
         if ($checkout_page_id <= 0) {
+            XCRM_Log::event('woo', 'detect_block_checkout SKIP — no checkout page', ['id' => $checkout_page_id]);
             return;
         }
 
@@ -77,6 +78,7 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
             return; // classic checkout — hook fires normally
         }
 
+        XCRM_Log::event('woo', 'detect_block_checkout → begin_checkout');
         $this->begin_checkout();
     }
 
@@ -168,6 +170,7 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         $this->clear_cached_cart_item($cart_item_key);
 
         if (!$item_data) {
+            XCRM_Log::event('woo', 'remove_from_cart SKIP cache_miss', ['key' => (string) $cart_item_key]);
             return;
         }
 
@@ -188,11 +191,13 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         }
 
         if ($items_count === 0) {
+            XCRM_Log::event('woo', 'begin_checkout SKIP empty_cart');
             return;
         }
 
         // before_checkout_form fires on each checkout page load
         if ($this->is_duplicate_event('begin_checkout', 300)) {
+            XCRM_Log::event('woo', 'begin_checkout SKIP duplicate_5min');
             return;
         }
 
@@ -240,6 +245,7 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         }
 
         if (!$order || !($order instanceof WC_Order)) {
+            XCRM_Log::event('woo', 'checkout_processed SKIP invalid_order');
             return;
         }
 
@@ -247,6 +253,7 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         // backend accepts the event (never at enqueue time). Classic and
         // Store API hooks both land here for the same order.
         if ($order->get_meta('_xcrm_checkout_processed')) {
+            XCRM_Log::event('woo', 'checkout_processed SKIP already_processed', ['order' => (int) $order->get_id()]);
             return;
         }
 
@@ -284,6 +291,7 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
 
         // Dedup guard #1: written by the queue worker after backend acceptance.
         if ($order->get_meta('_xcrm_purchase')) {
+            XCRM_Log::event('woo', 'purchase SKIP already_sent', ['order' => (int) $order_id]);
             return;
         }
 
@@ -305,13 +313,25 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
     }
 
     public function order_status_changed($order_id, $old_status, $new_status, $order) {
+        XCRM_Log::event('woo', 'order_status_changed FIRED', [
+            'order_id'   => (int) $order_id,
+            'old_status' => (string) $old_status,
+            'new_status' => (string) $new_status,
+        ]);
+
         $this->send_event('order_status_changed', [
-            'order_id'  => (string) $order_id,
-            'old_status' => $old_status,
-            'new_status' => $new_status,
-            'price'     => (float) $order->get_total(),
-            'currency'  => $order->get_currency(),
-        ], $order);
+            'order_id'   => (string) $order_id,
+            'old_status' => (string) $old_status,
+            'new_status' => (string) $new_status,
+            'price'      => $order instanceof WC_Order ? (float) $order->get_total() : 0,
+            'currency'   => $order instanceof WC_Order ? (string) $order->get_currency() : '',
+        ], $order instanceof WC_Order ? $order : null);
+
+        // Derive order_cancelled here (reliable generic hook).
+        // Do NOT rely on woocommerce_order_status_cancelled.
+        if ((string) $new_status === 'cancelled') {
+            $this->order_cancelled($order_id, $order instanceof WC_Order ? $order : null);
+        }
     }
 
     public function order_paid($order_id) {
@@ -330,18 +350,36 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         ], $order);
     }
 
-    public function order_cancelled($order_id) {
-        $order = wc_get_order($order_id);
+    /**
+     * order_cancelled — fired from order_status_changed when
+     * $new_status === 'cancelled'. Not hooked to
+     * woocommerce_order_status_cancelled (brittle across WC versions).
+     *
+     * Props: order_id, price, currency.
+     * NOTE: WC_Order has NO get_cancel_order_reason() — never call it.
+     */
+    public function order_cancelled($order_id, $order = null) {
+        if (!$order instanceof WC_Order) {
+            $order = wc_get_order($order_id);
+        }
 
         if (!$order) {
+            XCRM_Log::event('woo', 'order_cancelled SKIP invalid_order', [
+                'order_id' => (int) $order_id,
+            ]);
             return;
         }
 
+        XCRM_Log::event('woo', 'order_cancelled → send_event', [
+            'order_id' => (int) $order_id,
+            'status'   => (string) $order->get_status(),
+            'total'    => (float) $order->get_total(),
+        ]);
+
         $this->send_event('order_cancelled', [
             'order_id' => (string) $order_id,
-            'reason'   => $order->get_cancel_order_reason(),
             'price'    => (float) $order->get_total(),
-            'currency' => $order->get_currency(),
+            'currency' => (string) $order->get_currency(),
         ], $order);
     }
 
@@ -363,18 +401,75 @@ class XCRM_WooCommerce_Adapter extends XCRM_Adapter {
         ], $order);
     }
 
+    /**
+     * woocommerce_applied_coupon passes the coupon CODE as a string
+     * (WC_Cart::apply_coupon → do_action('woocommerce_applied_coupon', $coupon_code)).
+     *
+     * Event coupon_applied:
+     *   coupon_code (required) · discount_amount (float) · price (float)
+     */
     public function coupon_applied($coupon) {
+        $code = $this->normalize_coupon_code($coupon);
+        if ($code === '') {
+            XCRM_Log::event('woo', 'coupon_applied SKIP empty_code', ['raw' => is_string($coupon) ? $coupon : gettype($coupon)]);
+            return;
+        }
+
+        $discount = $this->coupon_discount_amount($code);
+
+        XCRM_Log::event('woo', 'coupon_applied → send_event', [
+            'code'     => $code,
+            'discount' => $discount,
+        ]);
+
         $this->send_event('coupon_applied', [
-            'coupon_code'     => $coupon->get_code(),
-            'discount_amount' => (float) $coupon->get_discount_amount(),
-            'price'           => (float) $coupon->get_discount_amount(),
+            'coupon_code'     => $code,
+            'discount_amount' => (float) $discount,
+            'price'           => (float) $discount,
         ]);
     }
 
+    /**
+     * woocommerce_removed_coupon passes the coupon CODE as a string.
+     *
+     * Event coupon_removed:
+     *   coupon_code (required)
+     */
     public function coupon_removed($coupon) {
+        $code = $this->normalize_coupon_code($coupon);
+        if ($code === '') {
+            XCRM_Log::event('woo', 'coupon_removed SKIP empty_code', ['raw' => is_string($coupon) ? $coupon : gettype($coupon)]);
+            return;
+        }
+
+        XCRM_Log::event('woo', 'coupon_removed → send_event', ['code' => $code]);
+
         $this->send_event('coupon_removed', [
-            'coupon_code' => $coupon->get_code(),
+            'coupon_code' => $code,
         ]);
+    }
+
+    /** WC hooks pass a string code; tolerate a WC_Coupon too. */
+    private function normalize_coupon_code($coupon) {
+        if (is_string($coupon)) {
+            return trim($coupon);
+        }
+        if (is_object($coupon) && method_exists($coupon, 'get_code')) {
+            return trim((string) $coupon->get_code());
+        }
+        return '';
+    }
+
+    /** Discount this coupon applies on the current cart (0 when unknown). */
+    private function coupon_discount_amount($code) {
+        try {
+            if (function_exists('WC') && WC()->cart && method_exists(WC()->cart, 'get_coupon_discount_amount')) {
+                return (float) WC()->cart->get_coupon_discount_amount($code);
+            }
+        } catch (\Throwable $e) {
+            XCRM_Log::event('woo', 'coupon_discount_amount ERROR', ['code' => (string) $code, 'error' => $e->getMessage()]);
+        }
+        return 0.0;
     }
 
     public function add_product_meta() {

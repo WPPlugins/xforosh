@@ -172,7 +172,7 @@ class XCRM_Worker {
         }
     }
 
-    // ── Outbox pre-batch helpers (XCRM_Event_Queue_Worker) ────
+    // ── Batch pre-delivery helpers (XCRM_Queue event batches) ─
 
     /**
      * Resolve identity for an outbox event BEFORE it joins a delivery

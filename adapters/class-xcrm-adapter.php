@@ -15,11 +15,34 @@ abstract class XCRM_Adapter {
      */
     protected function safe_hook($hook, $callback, $priority = 10, $accepted_args = 1) {
         $self = $this;
-        add_action($hook, function () use ($self, $callback, $accepted_args) {
+        XCRM_Log::event('hook', 'registered', [
+            'adapter'  => $this->get_name(),
+            'hook'     => (string) $hook,
+            'callback' => (string) $callback,
+            'priority' => (int) $priority,
+        ]);
+        add_action($hook, function () use ($self, $callback, $accepted_args, $hook) {
+            XCRM_Log::event('hook', 'fired', [
+                'adapter'  => $self->get_name(),
+                'hook'     => (string) $hook,
+                'callback' => (string) $callback,
+                'args'     => func_num_args(),
+            ]);
             try {
                 $args = func_get_args();
                 call_user_func_array([$self, $callback], array_slice($args, 0, $accepted_args));
+                XCRM_Log::event('hook', 'callback_ok', [
+                    'adapter'  => $self->get_name(),
+                    'hook'     => (string) $hook,
+                    'callback' => (string) $callback,
+                ]);
             } catch (\Throwable $e) {
+                XCRM_Log::event('hook', 'callback_exception', [
+                    'adapter'  => $self->get_name(),
+                    'hook'     => (string) $hook,
+                    'callback' => (string) $callback,
+                    'error'    => $e->getMessage(),
+                ]);
                 if (defined('XCRM_DEBUG') && XCRM_DEBUG) {
                     error_log('[XCRM] Hook error (' . $hook . ' → ' . $callback . '): ' . $e->getMessage());
                 }
@@ -322,6 +345,8 @@ abstract class XCRM_Adapter {
      */
     protected function send_event($event_name, $event_properties = [], $order = null, $options = []) {
         if (!get_option(XCRM_CONSENT_OPTION, false)) {
+            XCRM_Perf::increment('events_dropped_no_consent');
+            XCRM_Log::event('send_event', 'DROP no_consent', ['event' => (string) $event_name]);
             return false;
         }
 
@@ -338,6 +363,11 @@ abstract class XCRM_Adapter {
             // LUID is required — always present from SDK cookie
             if (empty($luid)) {
                 XCRM_Perf::increment('events_dropped_no_luid');
+                XCRM_Log::event('send_event', 'DROP no_luid', [
+                    'event'    => (string) $event_name,
+                    'cookie'   => $namespace . '_luid',
+                    'has_cookie_key' => isset($_COOKIE[$namespace . '_luid']),
+                ]);
                 return false;
             }
 
@@ -411,14 +441,28 @@ abstract class XCRM_Adapter {
                 'user_id'        => 0,
             ];
 
-            // Durable outbox capture: DB insert only — NO HTTP from this
+            // Durable queue capture: DB insert only — NO HTTP from this
             // hook. The batch worker resolves identity and delivers later.
             $result = XCRM_Event_Factory::enqueue($event_name, $event, $payload_ctx);
 
-            // 'dropped'/'rejected' are the only failures (shed/rejected);
-            // anything else means the row is durably queued.
+            XCRM_Log::event('send_event', 'enqueue_result', [
+                'event'   => (string) $event_name,
+                'result'  => (string) $result,
+                'luid'    => substr($luid, 0, 12) . '…',
+                'pid'     => $client_pid !== '' ? 'set' : 'empty',
+                'order'   => $order ? (int) $order->get_id() : 0,
+                'company' => (int) $company_pid,
+            ]);
+
+            // 'dropped'/'rejected' are the only failures; 'inserted'/'duplicate'
+            // both mean the event is durably queued.
             return $result !== 'dropped' && $result !== 'rejected';
         } catch (\Throwable $e) {
+            XCRM_Perf::increment('events_dropped_exception');
+            XCRM_Log::event('send_event', 'DROP exception', [
+                'event' => (string) $event_name,
+                'error' => $e->getMessage(),
+            ]);
             if (defined('XCRM_DEBUG') && XCRM_DEBUG) {
                 error_log('[XCRM] send_event enqueue error (' . $event_name . '): ' . $e->getMessage());
             }
@@ -467,14 +511,6 @@ abstract class XCRM_Adapter {
         }
         return '';
     }
-
-    private function get_current_url() {
-        if (isset($_SERVER['REQUEST_URI'])) {
-            $uri = sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI']));
-            return set_url_scheme(home_url($uri));
-        }
-        return '';
-    }
 }
 
 class XCRM_Adapter_Manager {
@@ -500,10 +536,6 @@ class XCRM_Adapter_Manager {
 
     public function get_adapter($name) {
         return isset($this->adapters[$name]) ? $this->adapters[$name] : null;
-    }
-
-    public function get_adapters() {
-        return $this->adapters;
     }
 }
 

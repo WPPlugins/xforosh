@@ -3445,3 +3445,127 @@ a.xcrm-nav-link:focus {
         font-size: 26px;
     }
 }
+
+/* --------------------------------------------------------------------------
+   Health page — queue job cards + event_properties JSON
+   -------------------------------------------------------------------------- */
+.xcrm-job-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.xcrm-job-card {
+    background: var(--xcrm-surface);
+    border: 1px solid var(--xcrm-border);
+    border-radius: var(--xcrm-radius-md);
+    padding: 14px 16px;
+}
+
+.xcrm-job-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.xcrm-job-card__id {
+    font-size: 12px;
+    color: var(--xcrm-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.xcrm-job-card__name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--xcrm-text);
+    margin-inline-start: auto;
+}
+
+.xcrm-job-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--xcrm-text-secondary);
+}
+
+.xcrm-job-card__meta strong {
+    color: var(--xcrm-text);
+    font-weight: 600;
+}
+
+.xcrm-job-card__error {
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: var(--xcrm-danger, #c0392b);
+    word-break: break-word;
+}
+
+/* Collapsible event_properties */
+.xcrm-job-props {
+    margin-top: 12px;
+    border-top: 1px dashed var(--xcrm-border);
+    padding-top: 10px;
+}
+
+.xcrm-job-props__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--xcrm-text-secondary);
+}
+
+.xcrm-job-props__toggle:hover {
+    color: var(--xcrm-text);
+}
+
+.xcrm-job-props__toggle::before {
+    content: "▸";
+    display: inline-block;
+    transition: transform 0.15s ease;
+    font-size: 10px;
+}
+
+.xcrm-job-props.is-open .xcrm-job-props__toggle::before {
+    transform: rotate(90deg);
+}
+
+.xcrm-job-props__panel {
+    display: none;
+    margin-top: 10px;
+}
+
+.xcrm-job-props.is-open .xcrm-job-props__panel {
+    display: block;
+}
+
+.xcrm-json {
+    margin: 0;
+    padding: 12px 14px;
+    background: var(--xcrm-surface-hover, #f6f7f7);
+    border: 1px solid var(--xcrm-border);
+    border-radius: var(--xcrm-radius-sm, 6px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--xcrm-text);
+    direction: ltr;
+    text-align: left;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-x: auto;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.xcrm-job-card--dead {
+    border-color: color-mix(in srgb, var(--xcrm-danger, #c0392b) 35%, var(--xcrm-border));
+}

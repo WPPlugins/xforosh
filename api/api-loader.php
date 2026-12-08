@@ -41,18 +41,10 @@ class XCRM_API_Loader {
     public function get_module($module_name) {
         return isset($this->modules[$module_name]) ? $this->modules[$module_name] : null;
     }
-
-    public function get_modules() {
-        return array_keys($this->modules);
-    }
 }
 
 function xcrm_api() {
     return XCRM_API_Loader::get_instance();
-}
-
-function xcrm_sdk() {
-    return xcrm_api()->get_module('sdk');
 }
 
 function xcrm_auth() {

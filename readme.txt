@@ -4,7 +4,7 @@ Tags: crm, customer relationship management, sales, customer analytics, ecommerc
 Requires at least: 5.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -154,6 +154,10 @@ The XForosh WordPress plugin is free to install and use. Use of the XForosh anal
 6. Settings
 
 == Changelog ==
+
+= 1.4.3 = 
+* fix some bugs 
+* improve performance 
 
 = 1.4.2 =
 

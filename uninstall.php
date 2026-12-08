@@ -60,6 +60,7 @@ $xcrm_options = [
     'xcrm_breaker',
     'xcrm_cache_gen',
     'xcrm_queue_next_run',
+    'xcrm_queue_migrated_from_outbox',
     'xcrm_outbox_db_version',
     'xcrm_event_queue_db_version',
     'xcrm_event_outbox_metrics',
@@ -77,6 +78,15 @@ $wpdb->query(
      WHERE option_name LIKE '\_transient\_xcrm\_%'
         OR option_name LIKE '\_transient\_timeout\_xcrm\_%'"
 );
+
+// Diagnostic log file (adapter/event debugging)
+$xcrm_log = (defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR : sys_get_temp_dir()) . '/xcrm-debug.log';
+if (file_exists($xcrm_log)) {
+    @unlink($xcrm_log);
+}
+if (file_exists($xcrm_log . '.old')) {
+    @unlink($xcrm_log . '.old');
+}
 
 // Remove cron events
 $timestamp = wp_next_scheduled('xcrm_queue_worker');
