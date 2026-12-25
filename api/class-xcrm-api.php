@@ -69,7 +69,7 @@ class XCRM_API {
     }
 
     private function __construct() {
-        $this->base_url = rtrim(defined('XCRM_API_URL') ? XCRM_API_URL : 'http://127.0.0.1:8000', '/') . '/api2/v1';
+        $this->base_url = rtrim(defined('XCRM_API_URL') ? XCRM_API_URL : 'https://xcrmforosh.com', '/') . '/api2/v1';
         $this->load_credentials();
     }
 

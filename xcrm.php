@@ -3,7 +3,7 @@
  * Plugin Name: xcrm فروش - n8n اختصاصی و مارکتینگ اتومیشن
  * Plugin URI: https://xcrmforosh.com
  * Description: این افزونه به سایت وردپرسی شما یک n8n اختصاصی اضافه می‌کند و مارکتینگ اتومیشن (بازاریابی خودکار) را فعال می‌کند. رفتار مشتریان سایت خود را بشناسید، فروش خود را افزایش دهید و با Xcrm فروش اتوماسیون بازاریابی را راه‌اندازی کنید.
- * Version: 1.4.4
+ * Version: 1.4.5
  * Requires at least: 5.9
  * Author: XForosh
  * License: GPL v2 or later
@@ -18,7 +18,7 @@ if (!defined('WPINC')) {
 }
 
 // ثابت‌های پلاگین
-define('XCRM_VERSION', '1.4.4');
+define('XCRM_VERSION', '1.4.5');
 define('XCRM_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('XCRM_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('XCRM_PLUGIN_BASENAME', plugin_basename(__FILE__));
