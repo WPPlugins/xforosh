@@ -1,16 +1,24 @@
-=== XForosh ===
+=== xcrm فروش - n8n اختصاصی و مارکتینگ اتومیشن ===
 Contributors: abolfazlvalikhani
 Tags: crm, customer relationship management, sales, customer analytics, ecommerce
 Requires at least: 5.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.3
+Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Behavioral CRM for WordPress. Understand what your customers do, why they don't buy, and how to increase sales.
+Adds a dedicated n8n to your WordPress site and enables marketing automation. Behavioral CRM for WordPress — understand what your customers do, why they don't buy, and how to increase sales.
 
 == Description ==
+
+### This plugin adds a dedicated n8n to your site — and turns on marketing automation.
+
+**xcrm فروش (XForosh)** connects your WordPress site to the [XForosh](https://xcrmforosh.com) platform and gives you:
+
+* **A dedicated n8n instance** — visual workflow automation for your store, without running your own server
+* **Marketing automation** — abandoned-cart reminders, win-back flows, loyalty sequences, smart offers and any custom scenario you design
+* **Behavioral CRM** — see what visitors actually do on your site, not just how many hits you got
 
 ### Don't just see site visits; understand customer behavior.
 
@@ -58,6 +66,8 @@ Especially for:
 
 ### Key Features
 
+* **Dedicated n8n Automation:** One-click access to your private n8n workflow engine from the WordPress dashboard
+* **Marketing Automation:** Turn real customer behavior into automated campaigns and follow-ups
 * **Revenue Source Analysis:** See which traffic sources generate revenue
 * **Sales Opportunity Detection:** Identify products and customers with sales potential
 * **Customer Behavior Analysis:** Conversion funnel and drop-off points
@@ -65,6 +75,17 @@ Especially for:
 * **Traffic Source Analysis:** See where your users come from
 * **Customer Journey:** Track the path from first visit to purchase
 * **Customer Acquisition:** Understand how each customer found you
+
+### Market Automation for WordPress
+
+This plugin **enables marketing automation** for your WordPress site:
+
+1. Install the plugin and connect your [XForosh](https://xcrmforosh.com) account
+2. Tracking starts automatically (page views, product views, cart, checkout, purchases)
+3. Open your **dedicated n8n** and build visual workflows — no coding required
+4. Trigger messages and actions from live events: abandoned carts, repeat purchases, inactive customers and more
+
+Learn more inside the plugin: **Marketing Automation** page (`admin.php?page=xcrm-market-automation`).
 
 ### Important Notice
 

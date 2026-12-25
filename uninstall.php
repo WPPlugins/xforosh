@@ -82,10 +82,10 @@ $wpdb->query(
 // Diagnostic log file (adapter/event debugging)
 $xcrm_log = (defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR : sys_get_temp_dir()) . '/xcrm-debug.log';
 if (file_exists($xcrm_log)) {
-    @unlink($xcrm_log);
+    wp_delete_file($xcrm_log);
 }
 if (file_exists($xcrm_log . '.old')) {
-    @unlink($xcrm_log . '.old');
+    wp_delete_file($xcrm_log . '.old');
 }
 
 // Remove cron events

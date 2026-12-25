@@ -7,14 +7,14 @@ $xcrm_is_demo = (bool) get_option('xcrm_use_fake_data', false);
 
 xcrm_partial('app-shell', [
     'page_title'       => 'رفتار مشتریان',
-    'page_description' => 'قیف تبدیل مشتریان را بشناسید و نقاط ریزش را کشف کنید',
+    'page_description' => 'از این بخش میتوانید قیف تبدیل مشتریان خود را بشناسید، برای ساخت قیف های اختصاصی، از دکمه بالا وارد داشبورد کامل شوید',
     'active'           => 'xcrm-stats-behavior',
     'breadcrumbs'      => [
         ['label' => 'XForosh', 'url' => admin_url('admin.php?page=xcrm')],
         ['label' => 'رفتار مشتریان'],
     ],
     'content'          => function () use ($xcrm_is_demo) {
-        xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
+        // xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
         xcrm_partial('cross-nav', ['current' => 'xcrm-stats-behavior']);
 
         xcrm_partial('skeleton', ['kpi' => 3, 'funnel' => true]);

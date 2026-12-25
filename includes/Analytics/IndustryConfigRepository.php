@@ -114,7 +114,7 @@ class XCRM_Analytics_IndustryConfigRepository {
             'kpi_plan'               => $revenue_plan,
             'widgets'                => [
                 ['id' => 'revenue', 'title' => 'منابع درآمد', 'desc' => 'ببینید پول شما از کجا می‌آید', 'slug' => 'xcrm-stats-revenue', 'icon' => 'money'],
-                ['id' => 'abandoned', 'title' => 'سبدهای رهاشده', 'desc' => 'خریدهای ناتمام را بازیابی کنید', 'slug' => 'xcrm-stats-abandoned', 'icon' => 'cart', 'requires' => 'woocommerce'],
+
                 ['id' => 'opportunity', 'title' => 'فرصت‌های فروش', 'desc' => 'محصولات با بازدید بالا و تبدیل پایین', 'slug' => 'xcrm-stats-opportunity', 'icon' => 'target'],
                 ['id' => 'acquisition', 'title' => 'مسیر جذب مشتری', 'desc' => 'مشتریان از کجا رسیده‌اند', 'slug' => 'xcrm-stats-acquisition', 'icon' => 'users'],
             ],

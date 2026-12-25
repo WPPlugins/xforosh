@@ -7,14 +7,14 @@ $xcrm_is_demo = (bool) get_option('xcrm_use_fake_data', false);
 
 xcrm_partial('app-shell', [
     'page_title'       => 'منابع درآمد',
-    'page_description' => 'درآمد شما از کدام منابع ترافیک می‌آید و هر منبع چقدر مؤثر است',
+    'page_description' => 'درآمد شما از کدام منابع ترافیک می‌آید و هر منبع چقدر مؤثر است، برای گزارشات بیشتر از دکمه بالا وارد داشبورد کامل شوید',
     'active'           => 'xcrm-stats-revenue',
     'breadcrumbs'      => [
         ['label' => 'XForosh', 'url' => admin_url('admin.php?page=xcrm')],
         ['label' => 'منابع درآمد'],
     ],
     'content'          => function () use ($xcrm_is_demo) {
-        xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
+        // xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
         xcrm_partial('cross-nav', ['current' => 'xcrm-stats-revenue']);
 
         xcrm_partial('skeleton', ['kpi' => 4, 'insight' => true, 'table' => 5]);

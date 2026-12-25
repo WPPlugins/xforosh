@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: XForosh
+ * Plugin Name: xcrm فروش - n8n اختصاصی و مارکتینگ اتومیشن
  * Plugin URI: https://xcrmforosh.com
- * Description: رفتار مشتریان سایت خود را بشناسید و فروش خود را افزایش دهید. این افزونه به حساب XForosh شما متصل می‌شود.
- * Version: 1.4.3
+ * Description: این افزونه به سایت وردپرسی شما یک n8n اختصاصی اضافه می‌کند و مارکتینگ اتومیشن (بازاریابی خودکار) را فعال می‌کند. رفتار مشتریان سایت خود را بشناسید، فروش خود را افزایش دهید و با Xcrm فروش اتوماسیون بازاریابی را راه‌اندازی کنید.
+ * Version: 1.4.4
  * Requires at least: 5.9
  * Author: XForosh
  * License: GPL v2 or later
@@ -18,7 +18,7 @@ if (!defined('WPINC')) {
 }
 
 // ثابت‌های پلاگین
-define('XCRM_VERSION', '1.4.3');
+define('XCRM_VERSION', '1.4.4');
 define('XCRM_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('XCRM_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('XCRM_PLUGIN_BASENAME', plugin_basename(__FILE__));
@@ -73,7 +73,6 @@ class XCRM {
      * every registered XForosh screen. Consumed by:
      *   - add_admin_menu()            → labels, capabilities, render callbacks, hidden routing
      *   - include_page_view()         → view file per slug (all render_*() methods)
-     *   - render_analytics_page()     → view routing for the hidden analytics pages
      *   - enqueue_admin_scripts()     → page-script map + admin-hook allowlist
      * Never add a second slug→x map (views/scripts) anywhere else; extend this one.
      *
@@ -90,30 +89,18 @@ class XCRM {
      * Order = sidebar order (hidden entries are removed after registration).
      */
     private const PAGE_REGISTRY = [
-        // Visible pages (1 top-level + 9 submenus)
-        'xcrm'                => ['label' => 'پیشخوان XForosh', 'view' => 'main.php', 'script' => 'main.js', 'callback' => 'render_admin_page', 'cap' => 'manage_options'],
-        'xcrm-stats-revenue'  => ['label' => 'منابع درآمد', 'view' => 'stats/revenue.php', 'script' => 'stats-revenue.js', 'callback' => 'render_stats_revenue', 'cap' => 'manage_options'],
-        'xcrm-stats-opportunity' => ['label' => 'فرصت فروش', 'view' => 'stats/opportunity.php', 'script' => 'stats-opportunity.js', 'callback' => 'render_stats_opportunity', 'cap' => 'manage_options'],
-        'xcrm-stats-abandoned'=> ['label' => 'سبدهای رهاشده', 'view' => 'stats/abandoned.php', 'script' => 'stats-abandoned.js', 'callback' => 'render_stats_abandoned', 'cap' => 'manage_options'],
-        'xcrm-stats-traffic'  => ['label' => 'منابع ترافیک', 'view' => 'stats/traffic.php', 'script' => 'stats-traffic.js', 'callback' => 'render_stats_traffic', 'cap' => 'manage_options'],
+        // Sidebar (keep in sync with AnalyticsRegistry groups):
+        // پیشخوان / رفتار و تعامل / جذب و بازاریابی / تحلیل فروش / یکپارچه‌سازی / تنظیمات
+        'xcrm'                => ['label' => 'پیشخوان', 'view' => 'main.php', 'script' => 'main.js', 'callback' => 'render_admin_page', 'cap' => 'manage_options'],
         'xcrm-stats-behavior' => ['label' => 'رفتار مشتریان', 'view' => 'stats/behavior.php', 'script' => 'stats-behavior.js', 'callback' => 'render_stats_behavior', 'cap' => 'manage_options'],
-        'xcrm-stats-journey'  => ['label' => 'Customer Journey', 'view' => 'stats/journey.php', 'script' => 'stats-journey.js', 'callback' => 'render_stats_journey', 'cap' => 'manage_options'],
-        'xcrm-stats-acquisition' => ['label' => 'مسیر ورود مشتری', 'view' => 'stats/acquisition.php', 'script' => 'stats-acquisition.js', 'callback' => 'render_stats_acquisition', 'cap' => 'manage_options'],
+        'xcrm-stats-journey'  => ['label' => 'سفر مشتری', 'view' => 'stats/journey.php', 'script' => 'stats-journey.js', 'callback' => 'render_stats_journey', 'cap' => 'manage_options'],
+        'xcrm-stats-traffic'  => ['label' => 'منابع ترافیک', 'view' => 'stats/traffic.php', 'script' => 'stats-traffic.js', 'callback' => 'render_stats_traffic', 'cap' => 'manage_options'],
+        'xcrm-stats-acquisition' => ['label' => 'مسیر جذب مشتری', 'view' => 'stats/acquisition.php', 'script' => 'stats-acquisition.js', 'callback' => 'render_stats_acquisition', 'cap' => 'manage_options'],
+        'xcrm-market-automation' => ['label' => 'مارکتینگ اتومیشن', 'view' => 'market-automation.php', 'script' => '', 'callback' => 'render_market_automation_page', 'cap' => 'manage_options'],
+        'xcrm-stats-revenue'  => ['label' => 'منابع درآمد', 'view' => 'stats/revenue.php', 'script' => 'stats-revenue.js', 'callback' => 'render_stats_revenue', 'cap' => 'manage_options'],
+        'xcrm-stats-opportunity' => ['label' => 'فرصت‌های فروش', 'view' => 'stats/opportunity.php', 'script' => 'stats-opportunity.js', 'callback' => 'render_stats_opportunity', 'cap' => 'manage_options'],
+        'xcrm-health'         => ['label' => 'سلامت رهگیری', 'view' => 'diagnostics.php', 'script' => 'diagnostics.js', 'callback' => 'render_health_page', 'cap' => 'manage_options'],
         'xcrm-settings'       => ['label' => 'تنظیمات', 'view' => 'settings.php', 'script' => 'settings.js', 'callback' => 'render_settings_page', 'cap' => 'manage_options'],
-        'xcrm-health'         => ['label' => 'سلامت سیستم', 'view' => 'diagnostics.php', 'script' => 'diagnostics.js', 'callback' => 'render_health_page', 'cap' => 'manage_options'],
-        'xcrm-failed-events'  => ['label' => 'رویدادهای ناموفق', 'view' => 'failed-events.php', 'script' => 'failed-events.js', 'callback' => 'render_failed_events_page', 'cap' => 'manage_options'],
-        // Hidden pages (WP routes them, the in-app nav links to them)
-        'xcrm-reports'        => ['label' => 'مرکز گزارش‌ها', 'view' => 'analytics/reports.php', 'script' => 'reports.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-funnels'        => ['label' => 'قیف‌های فروش', 'view' => 'analytics/funnels.php', 'script' => 'funnels.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => true],
-        'xcrm-cohorts'        => ['label' => 'کوهورت‌ها', 'view' => 'analytics/cohorts.php', 'script' => 'cohorts.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-ltv'            => ['label' => 'ارزش عمر مشتری', 'view' => 'analytics/ltv.php', 'script' => 'ltv.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-rfm'            => ['label' => 'تحلیل RFM', 'view' => 'analytics/rfm.php', 'script' => 'rfm.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-paths'          => ['label' => 'تحلیل مسیر', 'view' => 'analytics/paths.php', 'script' => 'paths.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-sessions'       => ['label' => 'نشست‌ها', 'view' => 'analytics/sessions.php', 'script' => 'sessions.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-segments'       => ['label' => 'بخش‌بندی کاربران', 'view' => 'analytics/segments.php', 'script' => 'segments.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-clients'        => ['label' => 'مشتریان', 'view' => 'crm/clients.php', 'script' => 'clients.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-pipelines'      => ['label' => 'پیپ‌لاین فروش', 'view' => 'crm/pipelines.php', 'script' => 'pipelines.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
-        'xcrm-campaigns'      => ['label' => 'کمپین‌ها', 'view' => 'crm/campaigns.php', 'script' => 'campaigns.js', 'callback' => 'render_analytics_page', 'cap' => 'manage_options', 'hidden' => false],
     ];
 
     public static function get_instance() {
@@ -152,14 +139,12 @@ class XCRM {
         add_action('wp_ajax_xcrm_get_company_context', [XCRM_Stats_Controller::class, 'ajax_get_company_context']);
         add_action('wp_ajax_xcrm_set_company_category', [XCRM_Stats_Controller::class, 'ajax_set_company_category']);
         add_action('wp_ajax_xcrm_get_dashboard_kpis', [XCRM_Stats_Controller::class, 'ajax_get_dashboard_kpis']);
-        add_action('wp_ajax_xcrm_run_report', [XCRM_Stats_Controller::class, 'ajax_run_report']);
         add_action('wp_ajax_xcrm_search_contacts', [XCRM_Stats_Controller::class, 'ajax_search_contacts']);
         add_action('wp_ajax_xcrm_get_journey', [XCRM_Stats_Controller::class, 'ajax_get_journey']);
         add_action('wp_ajax_xcrm_get_product_behavior', [XCRM_Stats_Controller::class, 'ajax_get_product_behavior']);
         add_action('wp_ajax_xcrm_get_customer_acquisition', [XCRM_Stats_Controller::class, 'ajax_get_customer_acquisition']);
         add_action('wp_ajax_xcrm_get_revenue_data', [XCRM_Stats_Controller::class, 'ajax_get_revenue_data']);
         add_action('wp_ajax_xcrm_get_opportunity_data', [XCRM_Stats_Controller::class, 'ajax_get_opportunity_data']);
-        add_action('wp_ajax_xcrm_get_abandoned_data', [XCRM_Stats_Controller::class, 'ajax_get_abandoned_data']);
         add_action('wp_ajax_xcrm_get_traffic_data', [XCRM_Stats_Controller::class, 'ajax_get_traffic_data']);
         add_action('wp_ajax_xcrm_get_behavior_data', [XCRM_Stats_Controller::class, 'ajax_get_behavior_data']);
         add_action('wp_ajax_xcrm_get_data_readiness', [XCRM_Stats_Controller::class, 'ajax_get_data_readiness']);
@@ -183,10 +168,6 @@ class XCRM {
         add_action('wp_ajax_xcrm_events_queue_inspect', [XCRM_Diagnostics_Controller::class, 'ajax_events_queue_inspect']);
         add_action('wp_ajax_xcrm_events_queue_retry', [XCRM_Diagnostics_Controller::class, 'ajax_events_queue_retry']);
         add_action('wp_ajax_xcrm_events_queue_recover', [XCRM_Diagnostics_Controller::class, 'ajax_events_queue_recover']);
-        add_action('wp_ajax_xcrm_failed_events_list', [XCRM_Diagnostics_Controller::class, 'ajax_failed_events_list']);
-        add_action('wp_ajax_xcrm_failed_events_inspect', [XCRM_Diagnostics_Controller::class, 'ajax_failed_events_inspect']);
-        add_action('wp_ajax_xcrm_failed_events_retry', [XCRM_Diagnostics_Controller::class, 'ajax_failed_events_retry']);
-        add_action('wp_ajax_xcrm_failed_events_delete', [XCRM_Diagnostics_Controller::class, 'ajax_failed_events_delete']);
         add_action('wp_ajax_xcrm_health_reset_metrics', [XCRM_Diagnostics_Controller::class, 'ajax_health_reset_metrics']);
         add_action('wp_ajax_xcrm_test_event', [XCRM_Diagnostics_Controller::class, 'ajax_test_event']);
 
@@ -332,11 +313,6 @@ class XCRM {
         $this->include_page_view('xcrm-stats-opportunity');
     }
 
-    public function render_stats_abandoned() {
-        $this->check_api_key();
-        $this->include_page_view('xcrm-stats-abandoned');
-    }
-
     public function render_stats_traffic() {
         $this->check_api_key();
         $this->include_page_view('xcrm-stats-traffic');
@@ -362,39 +338,18 @@ class XCRM {
         $this->include_page_view('xcrm-settings');
     }
 
+    /**
+     * Marketing-automation landing (educational) — readable even before the
+     * account is connected, same no-redirect rationale as diagnostics.
+     */
+    public function render_market_automation_page() {
+        $this->include_page_view('xcrm-market-automation');
+    }
+
     public function render_health_page() {
         // Diagnostics are useful precisely when the backend is down —
         // do NOT redirect to the dashboard when no API key exists.
         $this->include_page_view('xcrm-health');
-    }
-
-    public function render_failed_events_page() {
-        // Failed events matter most while the backend is broken —
-        // same no-redirect rationale as diagnostics.
-        $this->include_page_view('xcrm-failed-events');
-    }
-
-    /**
-     * Generic renderer for the hidden analytics pages: gate on the API key,
-     * lazy-load the analytics module (views call XCRM_Analytics_API::report_map()
-     * for the report picker — same lazy pattern as ajax_run_report()), then
-     * resolve the current ?page= slug through PAGE_REGISTRY and include it.
-     * The registry grows one line per page task.
-     */
-    public function render_analytics_page() {
-        $this->check_api_key();
-
-        // Lazy-load the analytics module (XCRM_Analytics_API is not eagerly required).
-        xcrm_analytics();
-
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page slug for view routing, not form processing.
-        $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
-        $entry = self::PAGE_REGISTRY[$page] ?? null;
-
-        // Only pages whose registered renderer is THIS one render here.
-        if ($entry && ($entry['callback'] ?? '') === 'render_analytics_page') {
-            $this->include_page_view($page);
-        }
     }
 
     public function register_settings() {

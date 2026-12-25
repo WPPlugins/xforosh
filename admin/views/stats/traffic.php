@@ -7,14 +7,14 @@ $xcrm_is_demo = (bool) get_option('xcrm_use_fake_data', false);
 
 xcrm_partial('app-shell', [
     'page_title'       => 'منابع ترافیک',
-    'page_description' => 'ببینید کاربران شما از کجا آمده‌اند و کدام منبع بیشترین تعامل را ایجاد کرده',
+    'page_description' => 'ببینید کاربران شما از کجا آمده‌اند و کدام منبع بیشترین تعامل را ایجاد کرده، برای گزارش کامل تر از دکمه بالا وارد داشبورد کامل شوید',
     'active'           => 'xcrm-stats-traffic',
     'breadcrumbs'      => [
         ['label' => 'XForosh', 'url' => admin_url('admin.php?page=xcrm')],
         ['label' => 'منابع ترافیک'],
     ],
     'content'          => function () use ($xcrm_is_demo) {
-        xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
+        // xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
         xcrm_partial('cross-nav', ['current' => 'xcrm-stats-traffic']);
 
         xcrm_partial('skeleton', ['kpi' => 3, 'insight' => true, 'table' => 4]);

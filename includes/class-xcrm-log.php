@@ -31,6 +31,7 @@ class XCRM_Log {
         self::append_file($line);
 
         if (defined('XCRM_DEBUG') && XCRM_DEBUG) {
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Intentional debug mirror, gated by XCRM_DEBUG.
             error_log(rtrim($line));
         }
     }
@@ -65,8 +66,9 @@ class XCRM_Log {
             if (file_exists($file) && filesize($file) > self::MAX_BYTES) {
                 $old = $file . '.old';
                 if (file_exists($old)) {
-                    @unlink($old);
+                    wp_delete_file($old);
                 }
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Direct rename for best-effort log rotate; WP_Filesystem must never prompt on a request.
                 @rename($file, $old);
             }
             @file_put_contents($file, $line, FILE_APPEND | LOCK_EX);

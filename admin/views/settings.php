@@ -11,6 +11,7 @@ $xcrm_sync_user         = get_option('xcrm_sync_user', false);
 $xcrm_sdk_installed     = get_option('xcrm_sdk_installed', false);
 $xcrm_woocommerce_active = class_exists('WooCommerce');
 $xcrm_is_demo           = (bool) get_option('xcrm_use_fake_data', false);
+$xcrm_data_consent      = (bool) get_option('xcrm_data_consent', false);
 
 $xcrm_events_server = [
     'purchase'             => ['label' => 'خرید نهایی', 'icon' => '💰'],
@@ -64,6 +65,58 @@ xcrm_partial('app-shell', [
     ) {
         ?>
 
+        <!-- System status overview (dashboard hides this when healthy) -->
+        <div class="xf-grid xf-grid-cols-1 xsm:xf-grid-cols-2 lg:xf-grid-cols-4 xf-gap-3 xf-mb-5" role="list" aria-label="وضعیت سامانه">
+            <div class="xf-flex xf-items-start xf-gap-3 xf-p-4 xf-rounded-card-lg xf-border xf-bg-surface-light xf-shadow-card-shadow" role="listitem">
+                <span class="xf-flex xf-items-center xf-justify-center xf-w-8 xf-h-8 xf-rounded-card-sm xf-shrink-0 <?php echo $xcrm_is_connected ? 'xf-bg-success-soft xf-text-success' : 'xf-bg-warn-soft xf-text-warn'; ?>" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </span>
+                <div class="xf-flex xf-flex-col xf-gap-1 xf-min-w-0 xf-flex-1">
+                    <div class="xf-flex xf-items-center xf-justify-between xf-gap-2">
+                        <span class="xf-text-[13px] xf-font-bold xf-text-main-text-light">اتصال</span>
+                        <span class="xcrm-badge xcrm-badge--<?php echo $xcrm_is_connected ? 'success' : 'warning'; ?>"><?php echo $xcrm_is_connected ? 'متصل' : 'قطع'; ?></span>
+                    </div>
+                    <p class="xf-m-0 xf-text-xs xf-text-muted-text-light">اتصال به سرور XForosh</p>
+                </div>
+            </div>
+            <div class="xf-flex xf-items-start xf-gap-3 xf-p-4 xf-rounded-card-lg xf-border xf-bg-surface-light xf-shadow-card-shadow" role="listitem">
+                <span class="xf-flex xf-items-center xf-justify-center xf-w-8 xf-h-8 xf-rounded-card-sm xf-shrink-0 <?php echo $xcrm_sdk_installed ? 'xf-bg-success-soft xf-text-success' : 'xf-bg-warn-soft xf-text-warn'; ?>" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                </span>
+                <div class="xf-flex xf-flex-col xf-gap-1 xf-min-w-0 xf-flex-1">
+                    <div class="xf-flex xf-items-center xf-justify-between xf-gap-2">
+                        <span class="xf-text-[13px] xf-font-bold xf-text-main-text-light">SDK ردیابی</span>
+                        <span class="xcrm-badge xcrm-badge--<?php echo $xcrm_sdk_installed ? 'success' : 'warning'; ?>"><?php echo $xcrm_sdk_installed ? 'نصب شده' : 'نیازمند نصب'; ?></span>
+                    </div>
+                    <p class="xf-m-0 xf-text-xs xf-text-muted-text-light">رویدادهای بازدیدکنندگان</p>
+                </div>
+            </div>
+            <div class="xf-flex xf-items-start xf-gap-3 xf-p-4 xf-rounded-card-lg xf-border xf-bg-surface-light xf-shadow-card-shadow" role="listitem">
+                <span class="xf-flex xf-items-center xf-justify-center xf-w-8 xf-h-8 xf-rounded-card-sm xf-shrink-0 <?php echo $xcrm_woocommerce_active ? 'xf-bg-success-soft xf-text-success' : 'xf-bg-surface-hover-light xf-text-muted-text-light'; ?>" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                </span>
+                <div class="xf-flex xf-flex-col xf-gap-1 xf-min-w-0 xf-flex-1">
+                    <div class="xf-flex xf-items-center xf-justify-between xf-gap-2">
+                        <span class="xf-text-[13px] xf-font-bold xf-text-main-text-light">WooCommerce</span>
+                        <span class="xcrm-badge xcrm-badge--<?php echo $xcrm_woocommerce_active ? 'success' : 'neutral'; ?>"><?php echo $xcrm_woocommerce_active ? 'فعال' : '—'; ?></span>
+                    </div>
+                    <p class="xf-m-0 xf-text-xs xf-text-muted-text-light">رویدادهای سروری سبد و سفارش</p>
+                </div>
+            </div>
+            <div class="xf-flex xf-items-start xf-gap-3 xf-p-4 xf-rounded-card-lg xf-border xf-bg-surface-light xf-shadow-card-shadow" role="listitem">
+                <span class="xf-flex xf-items-center xf-justify-center xf-w-8 xf-h-8 xf-rounded-card-sm xf-shrink-0 <?php echo $xcrm_data_consent ? 'xf-bg-success-soft xf-text-success' : 'xf-bg-warn-soft xf-text-warn'; ?>" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <div class="xf-flex xf-flex-col xf-gap-1 xf-min-w-0 xf-flex-1">
+                    <div class="xf-flex xf-items-center xf-justify-between xf-gap-2">
+                        <span class="xf-text-[13px] xf-font-bold xf-text-main-text-light">حریم خصوصی</span>
+                        <span class="xcrm-badge xcrm-badge--<?php echo $xcrm_data_consent ? 'success' : 'warning'; ?>"><?php echo $xcrm_data_consent ? 'موافقت ثبت شده' : 'در انتظار موافقت'; ?></span>
+                    </div>
+                    <p class="xf-m-0 xf-text-xs xf-text-muted-text-light">جمع‌آوری داده با موافقت شما</p>
+                </div>
+            </div>
+        </div>
+
         <!-- Connection Status -->
         <div class="xcrm-data-section">
             <div class="xcrm-data-section-header">
@@ -113,7 +166,7 @@ xcrm_partial('app-shell', [
                     <h2 class="xcrm-data-section-title">پروفایل شرکت</h2>
                     <p class="xcrm-data-section-description">دسته‌بندی کسب‌وکار منبع تحلیل‌های صنعتی شماست (از سرور خوانده می‌شود)</p>
                 </div>
-                <button type="button" id="xcrm-change-category" class="xcrm-btn xcrm-btn--secondary xcrm-btn--sm" style="display:none">
+                <button type="button" id="xcrm-change-category" class="xcrm-btn xcrm-btn--secondary xcrm-btn--sm xf-hidden">
                     تغییر دسته‌بندی
                 </button>
             </div>
@@ -121,34 +174,34 @@ xcrm_partial('app-shell', [
                 <div id="xcrm-company-profile-loading" class="xcrm-muted">در حال دریافت اطلاعات شرکت...</div>
 
                 <div id="xcrm-company-profile-view" class="xcrm-hidden">
-                    <div class="xcrm-kpi-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-bottom:0">
+                    <div class="xcrm-kpi-grid xf-grid-cols-[repeat(auto-fill,minmax(240px,1fr))] xf-gap-3 xf-mb-0">
                         <div class="xcrm-kpi">
                             <div class="xcrm-kpi-label">نام شرکت</div>
-                            <div class="xcrm-kpi-value" style="font-size:16px" id="xcrm-company-name">—</div>
+                            <div class="xcrm-kpi-value xf-text-base" id="xcrm-company-name">—</div>
                         </div>
                         <div class="xcrm-kpi">
                             <div class="xcrm-kpi-label">دسته‌بندی کسب‌وکار</div>
-                            <div class="xcrm-kpi-value" style="font-size:16px" id="xcrm-company-category">—</div>
+                            <div class="xcrm-kpi-value xf-text-base" id="xcrm-company-category">—</div>
                             <div class="xcrm-kpi-context" id="xcrm-company-category-desc"></div>
                         </div>
                         <div class="xcrm-kpi">
                             <div class="xcrm-kpi-label">شناسه شرکت</div>
-                            <div class="xcrm-kpi-value xcrm-ltr" style="font-size:14px" id="xcrm-company-id"><?php echo esc_html($xcrm_company_id !== '' ? $xcrm_company_id : '—'); ?></div>
+                            <div class="xcrm-kpi-value xcrm-ltr xf-text-sm" id="xcrm-company-id"><?php echo esc_html($xcrm_company_id !== '' ? $xcrm_company_id : '—'); ?></div>
                             <div class="xcrm-kpi-context">Company Private ID</div>
                         </div>
                     </div>
-                    <div id="xcrm-category-state-note" class="xcrm-hidden" style="margin-top:14px"></div>
+                    <div id="xcrm-category-state-note" class="xcrm-hidden xf-mt-3.5"></div>
                 </div>
 
                 <!-- Change flow (hidden until requested) -->
-                <div id="xcrm-category-change" class="xcrm-hidden" style="margin-top:8px;padding-top:16px;border-top:1px solid var(--xcrm-border)">
-                    <p class="xcrm-form-hint" style="margin-bottom:12px">
+                <div id="xcrm-category-change" class="xcrm-hidden xf-mt-2 xf-pt-4 xf-border-t xf-border">
+                    <p class="xcrm-form-hint xf-mb-3">
                         دسته‌بندی جدید را انتخاب کنید. تغییر دسته‌بندی داده‌های تاریخی را حذف نمی‌کند؛
                         ترتیب بخش‌های داشبورد و اصطلاحات ممکن است متناسب با حوزه جدید تغییر کند.
                     </p>
                     <?php xcrm_partial('category-picker', ['context' => 'settings']); ?>
-                    <div id="xcrm-settings-cat-error" class="xcrm-hidden" style="margin-top:12px"></div>
-                    <div class="xf-flex xf-gap-2" style="margin-top:16px">
+                    <div id="xcrm-settings-cat-error" class="xcrm-hidden xf-mt-3"></div>
+                    <div class="xf-flex xf-gap-2 xf-mt-4">
                         <button type="button" id="xcrm-save-category" class="xcrm-btn xcrm-btn--primary" disabled>ذخیره دسته‌بندی جدید</button>
                         <button type="button" id="xcrm-cancel-category" class="xcrm-btn xcrm-btn--ghost">انصراف</button>
                     </div>
@@ -189,8 +242,8 @@ xcrm_partial('app-shell', [
                 </div>
             </div>
             <div class="xcrm-data-section-body">
-                <?php xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]); ?>
-                <div style="margin-bottom:0"></div>
+                <?php // xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]); ?>
+                <div class="xf-mb-0"></div>
             </div>
         </div>
 
@@ -219,33 +272,33 @@ xcrm_partial('app-shell', [
                 </div>
             </div>
             <div class="xcrm-data-section-body">
-                <div style="margin-bottom:20px">
-                    <div class="xcrm-attribution-label" style="margin-bottom:10px">رویدادهای سرور (plugin)</div>
+                <div class="xf-mb-5">
+                    <div class="xcrm-attribution-label" class="xf-mb-2.5">رویدادهای سرور (plugin)</div>
                     <div class="xcrm-chip-row">
                         <?php foreach ($xcrm_events_server as $xcrm_name => $xcrm_info): ?>
                             <span class="xcrm-chip">
                                 <span aria-hidden="true"><?php echo esc_html($xcrm_info['icon']); ?></span>
-                                <span style="font-weight:600"><?php echo esc_html($xcrm_info['label']); ?></span>
+                                <span class="xf-font-semibold"><?php echo esc_html($xcrm_info['label']); ?></span>
                                 <span class="xcrm-chip-name"><?php echo esc_html($xcrm_name); ?></span>
                             </span>
                         <?php endforeach; ?>
                     </div>
                 </div>
-                <div style="margin-bottom:20px">
-                    <div class="xcrm-attribution-label" style="margin-bottom:10px">رویدادهای SDK (مرورگر کاربر)</div>
+                <div class="xf-mb-5">
+                    <div class="xcrm-attribution-label" class="xf-mb-2.5">رویدادهای SDK (مرورگر کاربر)</div>
                     <div class="xcrm-chip-row">
                         <?php foreach ($xcrm_events_sdk as $xcrm_name => $xcrm_info): ?>
                             <span class="xcrm-chip xcrm-chip--accent">
                                 <span aria-hidden="true"><?php echo esc_html($xcrm_info['icon']); ?></span>
-                                <span style="font-weight:600"><?php echo esc_html($xcrm_info['label']); ?></span>
+                                <span class="xf-font-semibold"><?php echo esc_html($xcrm_info['label']); ?></span>
                                 <span class="xcrm-chip-name"><?php echo esc_html($xcrm_name); ?></span>
                             </span>
                         <?php endforeach; ?>
                     </div>
                 </div>
-                <div class="xcrm-banner xcrm-banner--success" style="margin-bottom:0">
+                <div class="xcrm-banner xcrm-banner--success" class="xf-mb-0">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                    <span>هیچ اطلاعات حساسی مانند شماره کارت بانکی، رمز عبور یا اطلاعات پرداخت ارسال نمی‌شود.</span>
+                    <span>هیچ اطلاعات حساسی مانند شماره کارت بانکی، رمز عبور یا اطلاعات پرداخت جمع آوری و یا ارسال نمی‌شود.</span>
                 </div>
             </div>
         </div>
@@ -265,8 +318,8 @@ xcrm_partial('app-shell', [
                         <div class="xf-flex xf-items-center xf-gap-3">
                             <input type="hidden" name="xcrm_sync_user" value="0">
                             <input type="checkbox" id="xcrm-sync-checkbox" name="xcrm_sync_user" value="1"
-                                   <?php checked($xcrm_sync_user, 1); ?> style="width:18px;height:18px;accent-color:var(--xcrm-primary)">
-                            <label for="xcrm-sync-checkbox" style="margin:0;cursor:pointer">فعال‌سازی همگام‌سازی خودکار کاربران</label>
+                                   <?php checked($xcrm_sync_user, 1); ?> class="xf-w-[18px] xf-h-[18px] xf-accent-primary">
+                            <label for="xcrm-sync-checkbox" class="xf-m-0 xf-cursor-pointer">فعال‌سازی همگام‌سازی خودکار کاربران</label>
                         </div>
                         <p class="xcrm-form-hint">کاربران جدید به صورت خودکار با سرور XForosh همگام می‌شوند.</p>
                     </div>
@@ -288,13 +341,13 @@ xcrm_partial('app-shell', [
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                     شروع همگام‌سازی
                 </button>
-                <div id="xcrm-sync-progress" class="xcrm-hidden" style="margin-top:20px">
+                <div id="xcrm-sync-progress" class="xcrm-hidden xf-mt-5">
                     <div class="xcrm-progress-head">
                         <span id="xcrm-sync-status" class="xcrm-progress-status"></span>
                         <span id="xcrm-sync-percent" class="xcrm-progress-percent"></span>
                     </div>
-                    <div class="xcrm-conversion-bar-track" style="height:8px">
-                        <div id="xcrm-sync-bar" class="xcrm-conversion-bar-fill" style="width:0%"></div>
+                    <div class="xcrm-conversion-bar-track" class="xf-h-2">
+                        <div id="xcrm-sync-bar" class="xcrm-conversion-bar-fill xf-w-0"></div>
                     </div>
                 </div>
             </div>

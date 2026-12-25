@@ -7,6 +7,11 @@ if (!defined('WPINC')) {
  * + industry resolver (category emphasis, integration gates).
  * WP admin menu is intentionally unchanged (back-compat).
  *
+ * The classes `xcrm-app-nav` + `xcrm-app-nav--grouped` are required:
+ * admin.css uses `.xcrm-app:has(> .xcrm-app-nav)` to place this as the
+ * vertical sidebar (264px). Dropping them collapses the layout to a
+ * messy top strip.
+ *
  * Vars: active (string) current page slug
  */
 $active = $active ?? '';

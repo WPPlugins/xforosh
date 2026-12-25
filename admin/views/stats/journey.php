@@ -14,7 +14,7 @@ xcrm_partial('app-shell', [
         ['label' => 'Customer Journey'],
     ],
     'content'          => function () use ($xcrm_is_demo) {
-        xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
+        // xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
         xcrm_partial('cross-nav', ['current' => 'xcrm-stats-journey']);
         ?>
 

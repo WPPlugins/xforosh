@@ -7,14 +7,14 @@ $xcrm_is_demo = (bool) get_option('xcrm_use_fake_data', false);
 
 xcrm_partial('app-shell', [
     'page_title'       => 'مسیر ورود مشتری',
-    'page_description' => 'هر مشتری چطور به سایت شما رسیده و چه مسیری طی کرده',
+    'page_description' => 'هر مشتری چطور به سایت شما رسیده و چه مسیری طی کرده، برای گزارش کامل تر از دکمه بالا وارد داشبورد کامل شوید',
     'active'           => 'xcrm-stats-acquisition',
     'breadcrumbs'      => [
         ['label' => 'XForosh', 'url' => admin_url('admin.php?page=xcrm')],
         ['label' => 'مسیر ورود مشتری'],
     ],
     'content'          => function () use ($xcrm_is_demo) {
-        xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
+        // xcrm_partial('demo-toggle', ['is_demo' => $xcrm_is_demo]);
         xcrm_partial('cross-nav', ['current' => 'xcrm-stats-acquisition']);
         ?>
 
